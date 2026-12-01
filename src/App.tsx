@@ -6,7 +6,7 @@ import { PauseModal, ResultsModal } from './components/PauseAndResultsModal';
 import { RaceHud } from './components/RaceHud';
 import { RankingModal } from './components/RankingModal';
 import { TrackSelectModal } from './components/TrackSelectModal';
-import { soundFX } from './game/audio';
+import { music, soundFX } from './game/audio';
 import { loadSaveState, persistSaveState } from './game/storage';
 import { getTrackById } from './game/tracks';
 import {
@@ -60,6 +60,7 @@ export default function App() {
   const [save, setSave] = useState<SaveState>(() => {
     const loaded = loadSaveState();
     soundFX.setMuted(loaded.muted);
+    music.setMuted(loaded.muted);
     return loaded;
   });
 
@@ -83,6 +84,8 @@ export default function App() {
     updateSave((prev) => {
       const muted = !prev.muted;
       soundFX.setMuted(muted);
+      music.unlock();
+      music.setMuted(muted);
       if (!muted) soundFX.click();
       return { ...prev, muted };
     });
@@ -285,11 +288,31 @@ export default function App() {
     [updateSave]
   );
 
+  // Soundtrack: menu loop outside races, race loop while driving, ducked on pause
+  useEffect(() => {
+    const unlock = () => {
+      soundFX.unlock();
+      music.unlock();
+    };
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
+  useEffect(() => {
+    const racing = screen === 'PLAYING' || screen === 'PAUSED';
+    music.play(racing && overlayModal === 'none' ? 'race' : 'menu');
+    music.setDucked(screen === 'PAUSED');
+  }, [screen, overlayModal]);
+
   const activeTrack = getTrackById(save.selectedTrack);
   const activeCustom = save.customizations[save.selectedCar];
 
   return (
-    <main className="relative w-screen h-screen overflow-hidden bg-[#0A0F1C]">
+    <main className="relative w-screen h-screen overflow-hidden bg-[#06050B]">
       {/* Isolated 60fps 2.5D Game World Canvas */}
       <GameCanvas
         track={activeTrack}
@@ -311,6 +334,7 @@ export default function App() {
         <MainMenu
           coins={save.coins}
           selectedCar={save.selectedCar}
+          custom={activeCustom}
           selectedTrack={save.selectedTrack}
           selectedMode={save.selectedMode}
           muted={save.muted}

@@ -133,3 +133,93 @@ class SoundSynth {
 }
 
 export const soundFX = new SoundSynth();
+
+export type MusicTrack = 'menu' | 'race';
+
+/**
+ * Japanese-house soundtrack (generated with Magnific). Two looping tracks with
+ * a short crossfade; ducked while paused. Starts only after a user gesture.
+ */
+class MusicPlayer {
+  private tracks: Partial<Record<MusicTrack, HTMLAudioElement>> = {};
+  private current: MusicTrack | null = null;
+  private wanted: MusicTrack | null = null;
+  private muted = false;
+  private ducked = false;
+  private unlocked = false;
+  private fadeTimer = 0;
+  readonly baseVolume: Record<MusicTrack, number> = { menu: 0.55, race: 0.42 };
+
+  private get(track: MusicTrack): HTMLAudioElement {
+    let el = this.tracks[track];
+    if (!el) {
+      el = new Audio(`${import.meta.env.BASE_URL}assets/music/${track}.mp3`);
+      el.loop = true;
+      el.preload = 'auto';
+      el.volume = 0;
+      this.tracks[track] = el;
+    }
+    return el;
+  }
+
+  setMuted(muted: boolean) {
+    this.muted = muted;
+    if (muted) {
+      Object.values(this.tracks).forEach((el) => el?.pause());
+      this.current = null;
+    } else if (this.wanted) {
+      this.play(this.wanted);
+    }
+  }
+
+  /** Call from a user gesture (click / key) so browsers allow playback. */
+  unlock() {
+    if (this.unlocked) return;
+    this.unlocked = true;
+    if (this.wanted) this.play(this.wanted);
+  }
+
+  setDucked(ducked: boolean) {
+    this.ducked = ducked;
+    if (this.current) this.fadeTo(this.current);
+  }
+
+  play(track: MusicTrack) {
+    this.wanted = track;
+    if (this.muted || !this.unlocked) return;
+    if (this.current === track && !this.get(track).paused) {
+      this.fadeTo(track);
+      return;
+    }
+    const el = this.get(track);
+    if (this.current !== track) el.currentTime = 0;
+    void el.play().catch(() => {
+      this.unlocked = false; // wait for the next gesture
+    });
+    this.current = track;
+    this.fadeTo(track);
+  }
+
+  private fadeTo(active: MusicTrack) {
+    window.clearInterval(this.fadeTimer);
+    const target = this.baseVolume[active] * (this.ducked ? 0.35 : 1);
+    this.fadeTimer = window.setInterval(() => {
+      let done = true;
+      (Object.keys(this.tracks) as MusicTrack[]).forEach((key) => {
+        const el = this.tracks[key]!;
+        const goal = key === active ? target : 0;
+        const next = el.volume + Math.sign(goal - el.volume) * 0.04;
+        if (Math.abs(goal - el.volume) <= 0.04) {
+          el.volume = goal;
+          if (goal === 0 && !el.paused) el.pause();
+        } else {
+          el.volume = Math.min(1, Math.max(0, next));
+          done = false;
+        }
+      });
+      if (done) window.clearInterval(this.fadeTimer);
+    }, 40);
+  }
+}
+
+export const music = new MusicPlayer();

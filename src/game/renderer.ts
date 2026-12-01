@@ -1,4 +1,5 @@
 import { getCarEntry } from './catalog';
+import { getTintedCarSprite, SPRITE_HAS_WING } from './carSprites';
 import {
   Building25D,
   CarBodyId,
@@ -192,6 +193,52 @@ function shadeHex(hex: string, factor: number): string {
   return `rgb(${r},${g},${b})`;
 }
 
+function drawPoliceLightbar(
+  ctx: CanvasRenderingContext2D,
+  barW: number,
+  y: number,
+  alerted?: boolean,
+  sirenTime?: number
+) {
+  const sirenActive = alerted !== false;
+  const st = sirenTime ?? 0;
+  const redOn = sirenActive && Math.floor(st * 10) % 2 === 0;
+  const blueOn = sirenActive && !redOn;
+
+  ctx.fillStyle = '#0F172A';
+  roundRectPath(ctx, -barW / 2, y - 1.8, barW, 3.6, 1.2);
+  ctx.fill();
+
+  ctx.save();
+  ctx.fillStyle = redOn ? '#EF4444' : '#7F1D1D';
+  if (redOn) {
+    ctx.shadowColor = '#EF4444';
+    ctx.shadowBlur = 14;
+  }
+  ctx.fillRect(-barW * 0.46, y - 1.3, barW * 0.42, 2.6);
+  ctx.restore();
+
+  ctx.save();
+  ctx.fillStyle = blueOn ? '#3B82F6' : '#1E3A8A';
+  if (blueOn) {
+    ctx.shadowColor = '#3B82F6';
+    ctx.shadowBlur = 14;
+  }
+  ctx.fillRect(barW * 0.04, y - 1.3, barW * 0.42, 2.6);
+  ctx.restore();
+
+  if (sirenActive) {
+    const pulseCol = redOn ? 'rgba(239, 68, 68, 0.22)' : 'rgba(59, 130, 246, 0.24)';
+    const pool = ctx.createRadialGradient(0, y, 2, 0, y, 44);
+    pool.addColorStop(0, pulseCol);
+    pool.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = pool;
+    ctx.beginPath();
+    ctx.arc(0, y, 44, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function defineCarBodyPath(ctx: CanvasRenderingContext2D, id: CarBodyId, w: number, l: number) {
   const hw = w / 2;
   const hl = l / 2;
@@ -353,6 +400,57 @@ export function drawCar25D(
       ctx.closePath();
       ctx.fill();
     });
+  }
+
+  // Magnific-generated sprite body (recoloured with paint + vinyl)
+  const sprite = getTintedCarSprite(opts.carId, custom.paintColor, custom.vinyl, custom.vinylColor);
+  if (sprite) {
+    const drawL = l * 1.12;
+    const drawW = drawL * (sprite.width / sprite.height);
+    // Front wheels peek out when steering
+    if (Math.abs(steer) > 0.05) {
+      ctx.fillStyle = '#07080C';
+      [-1, 1].forEach((dir) => {
+        ctx.save();
+        ctx.translate(dir * (drawW / 2 - 1.6), -drawL * 0.3);
+        ctx.rotate(steer * 0.35);
+        roundRectPath(ctx, -1.6, -4.6, 3.2, 9.2, 1.4);
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+    ctx.drawImage(sprite, -drawW / 2, -drawL / 2, drawW, drawL);
+
+    // Extra GT wing on sprites that ship without one
+    if (custom.spoiler === 'gt' && !SPRITE_HAS_WING[opts.carId]) {
+      ctx.fillStyle = '#0B0B0F';
+      ctx.beginPath();
+      ctx.moveTo(-drawW * 0.54, drawL / 2 - 4);
+      ctx.quadraticCurveTo(0, drawL / 2 - 2.6, drawW * 0.54, drawL / 2 - 4);
+      ctx.lineTo(drawW * 0.54, drawL / 2 + 0.8);
+      ctx.quadraticCurveTo(0, drawL / 2 + 2, -drawW * 0.54, drawL / 2 + 0.8);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Lit tail lights & headlight glints
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = opts.turboActive ? 'rgba(255,60,90,0.95)' : 'rgba(255,40,70,0.7)';
+    ctx.fillRect(-drawW * 0.4, drawL / 2 - 2.2, drawW * 0.18, 1.3);
+    ctx.fillRect(drawW * 0.22, drawL / 2 - 2.2, drawW * 0.18, 1.3);
+    if (opts.headlights) {
+      ctx.fillStyle = 'rgba(220,250,255,0.85)';
+      ctx.fillRect(-drawW * 0.36, -drawL / 2 + 1.4, drawW * 0.16, 1.2);
+      ctx.fillRect(drawW * 0.2, -drawL / 2 + 1.4, drawW * 0.16, 1.2);
+    }
+    ctx.restore();
+
+    if (opts.isPolice) {
+      drawPoliceLightbar(ctx, drawW * 0.62, -drawL * 0.06, opts.alerted, opts.sirenTime);
+    }
+    ctx.restore();
+    return;
   }
 
   // Steerable Tires (tucked neatly inside fender arches)

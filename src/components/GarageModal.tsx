@@ -74,7 +74,7 @@ export function GarageModal({
       ctx.clearRect(0, 0, w, h);
 
       // Workshop textured asphalt bay
-      ctx.fillStyle = '#222A2E';
+      ctx.fillStyle = '#241F2A';
       ctx.fillRect(0, 0, w, h);
 
       ctx.strokeStyle = 'rgba(255,255,255,0.035)';
@@ -100,7 +100,7 @@ export function GarageModal({
       // Turntable spotlight & neon ring
       const cx = w / 2;
       const cy = h / 2;
-      const ringColor = custom.neonColor !== 'none' ? custom.neonColor : '#22D3EE';
+      const ringColor = custom.neonColor !== 'none' ? custom.neonColor : '#2EE6D6';
       const glow = ctx.createRadialGradient(cx, cy, 12, cx, cy, 125);
       glow.addColorStop(0, ringColor + '2B');
       glow.addColorStop(1, 'rgba(34,42,46,0)');
@@ -154,12 +154,12 @@ export function GarageModal({
   const effControl = Math.min(10, car.rating.control + custom.upgrades.tires * 0.6 + custom.upgrades.chassis * 0.3);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#060A14]/90 p-3 md:p-6">
-      <div className="w-full max-w-5xl max-h-[94vh] flex flex-col rounded-2xl bg-[#101829] border border-white/12 overflow-hidden shadow-2xl">
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0B0711]/90 backdrop-blur-sm p-3 md:p-6">
+      <div className="w-full max-w-5xl max-h-[94vh] flex flex-col rounded-2xl glass overflow-hidden shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
           <div>
-            <h2 className="font-display text-2xl md:text-3xl font-extrabold tracking-wide text-white">
+            <h2 className="font-display text-2xl md:text-3xl font-bold tracking-wide text-white">
               Garaje y Taller Urbano
             </h2>
             <p className="text-xs text-slate-400">
@@ -168,7 +168,7 @@ export function GarageModal({
           </div>
 
           <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#F5B82E] tabular-nums">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#FFC83D] tabular-nums">
               <Coins className="w-4 h-4" />
               <span>{save.coins.toLocaleString('es-ES')}</span>
             </div>
@@ -177,7 +177,7 @@ export function GarageModal({
               type="button"
               onClick={onClose}
               aria-label="Cerrar garaje"
-              className="p-2.5 rounded-lg bg-[#18233B] hover:bg-[#223050] text-slate-300 hover:text-white transition-colors duration-150 cursor-pointer"
+              className="p-2.5 rounded-lg bg-[#241835] hover:bg-[#312148] text-slate-300 hover:text-white transition-colors duration-150 cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -185,7 +185,7 @@ export function GarageModal({
         </div>
 
         {/* 5-Car Selector Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 px-5 py-3 bg-[#0C1322] border-b border-white/10">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 px-5 py-3 bg-[#140D1D] border-b border-white/10">
           {CAR_CATALOG.map((entry) => {
             const owned = save.unlockedCars.includes(entry.id);
             const active = inspectCarId === entry.id;
@@ -197,16 +197,16 @@ export function GarageModal({
                 onClick={() => setInspectCarId(entry.id)}
                 className={`flex flex-col items-start px-3 py-2.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer min-h-[58px] ${
                   active
-                    ? 'bg-[#1B2845] border-[#22D3EE] text-white'
-                    : 'bg-[#121B30] border-white/8 text-slate-300 hover:border-white/25'
+                    ? 'bg-[#291B3D] border-[#2EE6D6] text-white'
+                    : 'bg-[#1C132A] border-white/8 text-slate-300 hover:border-white/25'
                 }`}
               >
                 <div className="w-full flex items-center justify-between gap-1">
                   <span className="font-display text-base font-bold truncate">{entry.name}</span>
                   {!owned ? (
-                    <Lock className="w-3.5 h-3.5 text-[#F5B82E] shrink-0" />
+                    <Lock className="w-3.5 h-3.5 text-[#FF2E88] shrink-0" />
                   ) : equipped ? (
-                    <Check className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
+                    <Check className="w-3.5 h-3.5 text-[#7CFFB2] shrink-0" />
                   ) : null}
                 </div>
                 <span className="text-[11px] text-slate-400 truncate w-full tabular-nums">
@@ -220,7 +220,7 @@ export function GarageModal({
         {/* Main Content Split */}
         <div className="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12">
           {/* Left: Live 2.5D Preview & Stats */}
-          <div className="lg:col-span-5 p-5 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-white/10 bg-[#0B1221]">
+          <div className="lg:col-span-5 p-5 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-white/10 bg-[#130D1C]">
             <div>
               <div className="relative w-full h-[210px] md:h-[240px] rounded-xl overflow-hidden border border-white/10 mb-4">
                 <canvas ref={previewCanvasRef} className="block w-full h-full" />
@@ -238,10 +238,10 @@ export function GarageModal({
               {/* Stat Bars */}
               <div className="space-y-2.5 mb-5">
                 {[
-                  { label: 'Velocidad', val: effSpeed, color: '#22D3EE' },
-                  { label: 'Derrape', val: effDrift, color: '#F5B82E' },
-                  { label: 'Aceleración', val: effAccel, color: '#34D399' },
-                  { label: 'Control', val: effControl, color: '#FB7185' },
+                  { label: 'Velocidad', val: effSpeed, color: '#2EE6D6' },
+                  { label: 'Derrape', val: effDrift, color: '#FF2E88' },
+                  { label: 'Aceleración', val: effAccel, color: '#7CFFB2' },
+                  { label: 'Control', val: effControl, color: '#FF4D6D' },
                 ].map((stat) => (
                   <div key={stat.label} className="grid grid-cols-12 items-center gap-2 text-xs">
                     <span className="col-span-4 text-slate-300 font-medium">{stat.label}</span>
@@ -269,9 +269,9 @@ export function GarageModal({
                   type="button"
                   disabled={save.coins < car.price}
                   onClick={() => onUnlockCar(car.id, car.price)}
-                  className={`w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl font-display text-lg font-extrabold tracking-wide transition-colors duration-150 min-h-[48px] ${
+                  className={`w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl font-display text-lg font-bold tracking-wide transition-colors duration-150 min-h-[48px] ${
                     save.coins >= car.price
-                      ? 'bg-[#F5B82E] hover:bg-[#FACC15] text-[#0A0F1C] cursor-pointer'
+                      ? 'btn-primary cursor-pointer'
                       : 'bg-white/10 text-slate-500 cursor-not-allowed'
                   }`}
                 >
@@ -290,8 +290,8 @@ export function GarageModal({
                     onClick={() => onSelectCar(car.id)}
                     className={`px-4 py-3 rounded-xl font-semibold text-sm transition-colors duration-150 min-h-[46px] ${
                       isSelected
-                        ? 'bg-[#34D399]/18 border border-[#34D399]/50 text-[#34D399] cursor-default'
-                        : 'bg-[#18233B] hover:bg-[#223254] text-white border border-white/12 cursor-pointer'
+                        ? 'bg-[#7CFFB2]/18 border border-[#7CFFB2]/50 text-[#7CFFB2] cursor-default'
+                        : 'bg-[#241835] hover:bg-[#33224B] text-white border border-white/12 cursor-pointer'
                     }`}
                   >
                     {isSelected ? 'Equipado' : 'Equipar coche'}
@@ -302,7 +302,7 @@ export function GarageModal({
                       if (!isSelected) onSelectCar(car.id);
                       onRaceNow();
                     }}
-                    className="px-4 py-3 rounded-xl bg-[#F5B82E] hover:bg-[#FACC15] text-[#0A0F1C] font-display text-lg font-extrabold tracking-wide transition-colors duration-150 cursor-pointer min-h-[46px]"
+                    className="px-4 py-3 rounded-xl btn-primary font-display text-lg font-bold tracking-wide transition-colors duration-150 cursor-pointer min-h-[46px]"
                   >
                     Correr Ahora
                   </button>
@@ -314,17 +314,17 @@ export function GarageModal({
           {/* Right: Customization & Tuning Controls */}
           <div className="lg:col-span-7 p-5 flex flex-col gap-5">
             {/* Segmented Mode Tabs */}
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#0B1221] border border-white/10">
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#130D1C] border border-white/10">
               <button
                 type="button"
                 onClick={() => setActiveTab('cosmetics')}
                 className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-semibold transition-colors duration-150 cursor-pointer ${
                   activeTab === 'cosmetics'
-                    ? 'bg-[#1C2845] text-white'
+                    ? 'bg-[#2A1C3E] text-white'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                <Palette className="w-4 h-4 text-[#22D3EE]" />
+                <Palette className="w-4 h-4 text-[#2EE6D6]" />
                 <span>Estética y Neones</span>
               </button>
               <button
@@ -332,17 +332,17 @@ export function GarageModal({
                 onClick={() => setActiveTab('tuning')}
                 className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-semibold transition-colors duration-150 cursor-pointer ${
                   activeTab === 'tuning'
-                    ? 'bg-[#1C2845] text-white'
+                    ? 'bg-[#2A1C3E] text-white'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                <Wrench className="w-4 h-4 text-[#F5B82E]" />
+                <Wrench className="w-4 h-4 text-[#FF2E88]" />
                 <span>Rendimiento</span>
               </button>
             </div>
 
             {!isUnlocked && (
-              <div className="px-4 py-3 rounded-xl bg-[#172136] border border-[#F5B82E]/30 text-xs text-slate-300">
+              <div className="px-4 py-3 rounded-xl bg-[#211631] border border-[#FF2E88]/30 text-xs text-slate-300">
                 Desbloquea este coche para aplicar y guardar sus modificaciones en carrera. Puedes previsualizar cualquier combinación ahora.
               </div>
             )}
@@ -378,8 +378,8 @@ export function GarageModal({
                           title={`${sw.name}${owned ? '' : ` · ${sw.price} monedas`}`}
                           className={`group flex flex-col items-center gap-1 p-2 rounded-lg border transition-colors duration-150 ${
                             active
-                              ? 'border-[#22D3EE] bg-[#18233B]'
-                              : 'border-white/10 bg-[#121A2D] hover:border-white/25'
+                              ? 'border-[#2EE6D6] bg-[#241835]'
+                              : 'border-white/10 bg-[#1B1228] hover:border-white/25'
                           } ${!isUnlocked || (!owned && !canAfford) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
                         >
                           <span
@@ -419,12 +419,12 @@ export function GarageModal({
                             }
                             className={`flex items-center justify-between px-3 py-2.5 rounded-lg border text-xs font-medium transition-colors duration-150 ${
                               active
-                                ? 'border-[#22D3EE] bg-[#18233B] text-white'
-                                : 'border-white/10 bg-[#121A2D] text-slate-300 hover:border-white/25'
+                                ? 'border-[#2EE6D6] bg-[#241835] text-white'
+                                : 'border-white/10 bg-[#1B1228] text-slate-300 hover:border-white/25'
                             } ${!isUnlocked || (!owned && !canAfford) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
                           >
                             <span className="truncate">{v.label}</span>
-                            <span className="text-[11px] text-[#F5B82E] tabular-nums ml-1">
+                            <span className="text-[11px] text-[#FF2E88] tabular-nums ml-1">
                               {owned ? (active ? '✓' : '') : v.price}
                             </span>
                           </button>
@@ -448,7 +448,7 @@ export function GarageModal({
                             }
                             title={vc.name}
                             className={`w-10 h-10 rounded-lg border transition-colors duration-150 flex items-center justify-center ${
-                              active ? 'border-[#22D3EE] scale-105' : 'border-white/15'
+                              active ? 'border-[#2EE6D6] scale-105' : 'border-white/15'
                             } ${!isUnlocked ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
                             style={{ backgroundColor: vc.color }}
                           />
@@ -461,7 +461,7 @@ export function GarageModal({
                 {/* Neon Underglow */}
                 <div>
                   <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 mb-2">
-                    <Sparkles className="w-3.5 h-3.5 text-[#22D3EE]" />
+                    <Sparkles className="w-3.5 h-3.5 text-[#2EE6D6]" />
                     Neón inferior
                   </span>
                   <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
@@ -484,19 +484,19 @@ export function GarageModal({
                           }
                           className={`flex flex-col items-center gap-1 px-2 py-2.5 rounded-lg border text-xs transition-colors duration-150 ${
                             active
-                              ? 'border-[#22D3EE] bg-[#18233B] text-white'
-                              : 'border-white/10 bg-[#121A2D] text-slate-300 hover:border-white/25'
+                              ? 'border-[#2EE6D6] bg-[#241835] text-white'
+                              : 'border-white/10 bg-[#1B1228] text-slate-300 hover:border-white/25'
                           } ${!isUnlocked || (!owned && !canAfford) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
                         >
                           <span
                             className="w-6 h-2 rounded-full border border-white/20"
                             style={{
-                              backgroundColor: neo.id === 'none' ? '#1E293B' : neo.id,
+                              backgroundColor: neo.id === 'none' ? '#271C36' : neo.id,
                             }}
                           />
                           <span className="font-medium truncate">{neo.label}</span>
                           {!owned && (
-                            <span className="text-[10px] text-[#F5B82E] tabular-nums">{neo.price}</span>
+                            <span className="text-[10px] text-[#FF2E88] tabular-nums">{neo.price}</span>
                           )}
                         </button>
                       );
@@ -528,12 +528,12 @@ export function GarageModal({
                             }
                             className={`flex flex-col items-center justify-center px-2 py-2.5 rounded-lg border text-xs transition-colors duration-150 ${
                               active
-                                ? 'border-[#22D3EE] bg-[#18233B] text-white'
-                                : 'border-white/10 bg-[#121A2D] text-slate-300 hover:border-white/25'
+                                ? 'border-[#2EE6D6] bg-[#241835] text-white'
+                                : 'border-white/10 bg-[#1B1228] text-slate-300 hover:border-white/25'
                             } ${!isUnlocked || (!owned && !canAfford) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
                           >
                             <span className="font-medium truncate">{sp.label}</span>
-                            <span className="text-[10px] text-[#F5B82E] tabular-nums">
+                            <span className="text-[10px] text-[#FF2E88] tabular-nums">
                               {owned ? (active ? 'Equipado' : 'Listo') : `${sp.price} m.`}
                             </span>
                           </button>
@@ -564,12 +564,12 @@ export function GarageModal({
                             }
                             className={`flex flex-col items-center justify-center px-2 py-2.5 rounded-lg border text-xs transition-colors duration-150 ${
                               active
-                                ? 'border-[#22D3EE] bg-[#18233B] text-white'
-                                : 'border-white/10 bg-[#121A2D] text-slate-300 hover:border-white/25'
+                                ? 'border-[#2EE6D6] bg-[#241835] text-white'
+                                : 'border-white/10 bg-[#1B1228] text-slate-300 hover:border-white/25'
                             } ${!isUnlocked || (!owned && !canAfford) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
                           >
                             <span className="font-medium truncate">{rm.label}</span>
-                            <span className="text-[10px] text-[#F5B82E] tabular-nums">
+                            <span className="text-[10px] text-[#FF2E88] tabular-nums">
                               {owned ? (active ? 'Equipado' : 'Listo') : `${rm.price} m.`}
                             </span>
                           </button>
@@ -590,7 +590,7 @@ export function GarageModal({
                   return (
                     <div
                       key={up.key}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-[#121A2D] border border-white/10"
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-[#1B1228] border border-white/10"
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2.5">
@@ -603,7 +603,7 @@ export function GarageModal({
                             <span
                               key={step}
                               className={`h-2 w-10 rounded-full ${
-                                step < lvl ? 'bg-[#22D3EE]' : 'bg-white/10'
+                                step < lvl ? 'bg-[#2EE6D6]' : 'bg-white/10'
                               }`}
                             />
                           ))}
@@ -616,9 +616,9 @@ export function GarageModal({
                         onClick={() => onBuyUpgrade(inspectCarId, up.key, nextPrice)}
                         className={`px-4 py-2.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors duration-150 min-h-[42px] tabular-nums ${
                           isMax
-                            ? 'bg-[#34D399]/18 text-[#34D399] border border-[#34D399]/40 cursor-default'
+                            ? 'bg-[#7CFFB2]/18 text-[#7CFFB2] border border-[#7CFFB2]/40 cursor-default'
                             : canBuy
-                            ? 'bg-[#F5B82E] hover:bg-[#FACC15] text-[#0A0F1C] cursor-pointer'
+                            ? 'btn-primary cursor-pointer'
                             : 'bg-white/8 text-slate-500 cursor-not-allowed'
                         }`}
                       >

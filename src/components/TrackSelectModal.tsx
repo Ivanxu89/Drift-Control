@@ -26,7 +26,7 @@ function TrackMinimapSvg({ track, mode }: { track: TrackData; mode: GameMode }) 
     const gw = Math.max(1, gb.maxX - gb.minX);
     const gh = Math.max(1, gb.maxY - gb.minY);
     return (
-      <svg viewBox="0 0 160 110" className="w-full h-28 rounded-lg bg-[#090E1B] border border-white/8">
+      <svg viewBox="0 0 160 110" className="w-full h-28 rounded-lg bg-[#100A17] border border-white/8">
         {grid.streetCoords.map((c, idx) => {
           const nx = ((c - gb.minX) / gw) * 140 + 10;
           const ny = ((c - gb.minY) / gh) * 90 + 10;
@@ -37,7 +37,7 @@ function TrackMinimapSvg({ track, mode }: { track: TrackData; mode: GameMode }) 
             </g>
           );
         })}
-        <circle cx={80} cy={55} r="4.5" fill="#F5B82E" stroke="#060A14" strokeWidth="1.5" />
+        <circle cx={80} cy={55} r="4.5" fill="#FF2E88" stroke="#0B0711" strokeWidth="1.5" />
       </svg>
     );
   }
@@ -59,7 +59,7 @@ function TrackMinimapSvg({ track, mode }: { track: TrackData; mode: GameMode }) 
   const sy = ((start.y - b.minY) / h) * 90 + 10;
 
   return (
-    <svg viewBox="0 0 160 110" className="w-full h-28 rounded-lg bg-[#090E1B] border border-white/8">
+    <svg viewBox="0 0 160 110" className="w-full h-28 rounded-lg bg-[#100A17] border border-white/8">
       <polygon
         points={pathPoints}
         fill="none"
@@ -74,7 +74,7 @@ function TrackMinimapSvg({ track, mode }: { track: TrackData; mode: GameMode }) 
         strokeWidth="3.2"
         strokeLinejoin="round"
       />
-      <circle cx={sx} cy={sy} r="4.5" fill="#F5B82E" stroke="#060A14" strokeWidth="1.5" />
+      <circle cx={sx} cy={sy} r="4.5" fill="#FF2E88" stroke="#0B0711" strokeWidth="1.5" />
     </svg>
   );
 }
@@ -87,12 +87,12 @@ export function TrackSelectModal({
   onStartRace,
 }: TrackSelectModalProps) {
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#060A14]/90 p-3 md:p-6">
-      <div className="w-full max-w-5xl max-h-[94vh] flex flex-col rounded-2xl bg-[#101829] border border-white/12 overflow-hidden shadow-2xl">
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0B0711]/90 backdrop-blur-sm p-3 md:p-6">
+      <div className="w-full max-w-5xl max-h-[94vh] flex flex-col rounded-2xl glass overflow-hidden shadow-2xl">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 border-b border-white/10">
           <div>
-            <h2 className="font-display text-2xl md:text-3xl font-extrabold tracking-wide text-white">
+            <h2 className="font-display text-2xl md:text-3xl font-bold tracking-wide text-white">
               Circuitos Urbanos y Modos de Juego
             </h2>
             <p className="text-xs text-slate-400">
@@ -104,22 +104,22 @@ export function TrackSelectModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar selector de pistas"
-            className="p-2.5 rounded-lg bg-[#18233B] hover:bg-[#223050] text-slate-300 hover:text-white transition-colors duration-150 cursor-pointer"
+            className="p-2.5 rounded-lg bg-[#241835] hover:bg-[#312148] text-slate-300 hover:text-white transition-colors duration-150 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* 4-Mode Selector Bar */}
-        <div className="px-5 py-3.5 bg-[#0C1322] border-b border-white/10 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <div className="px-5 py-3.5 bg-[#140D1D] border-b border-white/10 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           <span className="text-xs font-semibold text-slate-300">Modalidad</span>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-1.5 p-1 rounded-xl bg-[#121B30] border border-white/10 xl:w-[760px]">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-1.5 p-1 rounded-xl bg-[#1C132A] border border-white/10 xl:w-[760px]">
             <button
               type="button"
               onClick={() => onSelectMode('freeroam')}
               className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer min-h-[40px] ${
                 save.selectedMode === 'freeroam'
-                  ? 'bg-[#34D399] text-[#0A0F1C]'
+                  ? 'bg-[#7CFFB2] text-[#100B18]'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
@@ -132,7 +132,7 @@ export function TrackSelectModal({
               onClick={() => onSelectMode('pursuit')}
               className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer min-h-[40px] ${
                 save.selectedMode === 'pursuit'
-                  ? 'bg-[#FB7185] text-[#0A0F1C]'
+                  ? 'bg-[#FF4D6D] text-[#100B18]'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
@@ -145,7 +145,7 @@ export function TrackSelectModal({
               onClick={() => onSelectMode('race')}
               className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer min-h-[40px] ${
                 save.selectedMode === 'race'
-                  ? 'bg-[#22D3EE] text-[#0A0F1C]'
+                  ? 'bg-[#2EE6D6] text-[#100B18]'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
@@ -158,7 +158,7 @@ export function TrackSelectModal({
               onClick={() => onSelectMode('drift')}
               className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer min-h-[40px] ${
                 save.selectedMode === 'drift'
-                  ? 'bg-[#F5B82E] text-[#0A0F1C]'
+                  ? 'bg-[#FF2E88] text-[#FFFFFF]'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
@@ -180,8 +180,8 @@ export function TrackSelectModal({
                 onClick={() => onSelectTrack(track.id)}
                 className={`flex flex-col justify-between text-left p-4 rounded-xl border transition-colors duration-150 cursor-pointer ${
                   selected
-                    ? 'bg-[#17223B] border-[#22D3EE]'
-                    : 'bg-[#121A2D] border-white/10 hover:border-white/25'
+                    ? 'bg-[#231734] border-[#2EE6D6]'
+                    : 'bg-[#1B1228] border-white/10 hover:border-white/25'
                 }`}
               >
                 <div>
@@ -192,12 +192,12 @@ export function TrackSelectModal({
                         <span className="mx-1.5" aria-hidden="true">·</span>
                         <span style={{ color: track.theme.neonPrimary }}>{track.difficulty}</span>
                       </div>
-                      <h3 className="font-display text-2xl font-extrabold text-white">
+                      <h3 className="font-display text-2xl font-bold text-white">
                         {track.name}
                       </h3>
                     </div>
                     {selected && (
-                      <span className="text-xs font-bold text-[#22D3EE] whitespace-nowrap">
+                      <span className="text-xs font-bold text-[#2EE6D6] whitespace-nowrap">
                         Seleccionada
                       </span>
                     )}
@@ -212,7 +212,7 @@ export function TrackSelectModal({
 
                 <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 tabular-nums">
                   <span className="inline-flex items-center gap-1.5">
-                    <Trophy className="w-3.5 h-3.5 text-[#FB7185]" />
+                    <Trophy className="w-3.5 h-3.5 text-[#FF4D6D]" />
                     Escape: <strong className="text-slate-200">{formatMs(rec.bestPursuitMs)}</strong>
                   </span>
                   <span>
@@ -228,18 +228,18 @@ export function TrackSelectModal({
         </div>
 
         {/* Footer CTA */}
-        <div className="px-5 py-4 border-t border-white/10 bg-[#0C1322] flex items-center justify-end gap-3">
+        <div className="px-5 py-4 border-t border-white/10 bg-[#140D1D] flex items-center justify-end gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 rounded-xl bg-[#18233B] hover:bg-[#223050] text-sm font-semibold text-slate-200 transition-colors duration-150 cursor-pointer min-h-[44px]"
+            className="px-4 py-2.5 rounded-xl bg-[#241835] hover:bg-[#312148] text-sm font-semibold text-slate-200 transition-colors duration-150 cursor-pointer min-h-[44px]"
           >
             Volver
           </button>
           <button
             type="button"
             onClick={onStartRace}
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#F5B82E] hover:bg-[#FACC15] text-[#0A0F1C] font-display text-xl font-extrabold tracking-wide transition-colors duration-150 cursor-pointer min-h-[44px]"
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl btn-primary font-display text-xl font-bold tracking-wide transition-colors duration-150 cursor-pointer min-h-[44px]"
           >
             <Play className="w-5 h-5 fill-current" />
             <span>Correr en esta pista</span>
