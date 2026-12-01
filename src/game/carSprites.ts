@@ -1,11 +1,15 @@
 import { CarBodyId, VinylStyle } from './types';
 
 /**
- * Top-down car sprites generated with Magnific (white paint, black glass/carbon).
- * The white body is recoloured at runtime with a multiply pass so paint and vinyl
- * customisation from the garage still apply. Dark parts (glass, wing) stay dark.
+ * Top-down vehicle sprites and world textures generated with Magnific.
+ * Car bodies are painted white so they can be recoloured at runtime with a
+ * multiply pass (garage paint + vinyl, NPC colours). Dark parts stay dark.
  */
-const SPRITE_IDS: CarBodyId[] = ['relampago', 'sombra', 'vipera', 'kitsune', 'titan'];
+const PLAYER_IDS: CarBodyId[] = ['relampago', 'sombra', 'vipera', 'kitsune', 'titan'];
+export type NpcSpriteId = 'police' | 'sedan' | 'van' | 'truck' | 'bus';
+const NPC_IDS: NpcSpriteId[] = ['police', 'sedan', 'van', 'truck', 'bus'];
+export type TextureId = 'asphalt' | 'sidewalk' | 'roof1' | 'roof2' | 'roof3' | 'roof4';
+const TEXTURE_IDS: TextureId[] = ['asphalt', 'sidewalk', 'roof1', 'roof2', 'roof3', 'roof4'];
 
 /** Cars whose sprite already includes a large rear wing. */
 export const SPRITE_HAS_WING: Record<CarBodyId, boolean> = {
@@ -16,42 +20,44 @@ export const SPRITE_HAS_WING: Record<CarBodyId, boolean> = {
   titan: true,
 };
 
-const images = new Map<CarBodyId, HTMLImageElement>();
+const images = new Map<string, HTMLImageElement>();
 const tintCache = new Map<string, HTMLCanvasElement>();
 
-function load(id: CarBodyId): HTMLImageElement | null {
+function loadPath(path: string): HTMLImageElement | null {
   if (typeof Image === 'undefined') return null;
-  let img = images.get(id);
+  let img = images.get(path);
   if (!img) {
     img = new Image();
     img.decoding = 'async';
-    img.src = `${import.meta.env.BASE_URL}assets/cars/${id}.png`;
-    images.set(id, img);
+    img.src = `${import.meta.env.BASE_URL}assets/${path}`;
+    images.set(path, img);
   }
   return img.complete && img.naturalWidth > 0 ? img : null;
 }
 
 export function preloadCarSprites() {
-  SPRITE_IDS.forEach((id) => load(id));
+  PLAYER_IDS.forEach((id) => loadPath(`cars/${id}.png`));
+  NPC_IDS.forEach((id) => loadPath(`npc/${id}.png`));
+  TEXTURE_IDS.forEach((id) => loadPath(`world/${id}.jpg`));
 }
 
-/** Returns a recoloured sprite canvas, or null while the image is still loading. */
-export function getTintedCarSprite(
-  id: CarBodyId,
+export function getTexture(id: TextureId): HTMLImageElement | null {
+  return loadPath(`world/${id}.jpg`);
+}
+
+function tint(
+  key: string,
+  img: HTMLImageElement,
   paint: string,
-  vinyl: VinylStyle,
-  vinylColor: string
-): HTMLCanvasElement | null {
-  const img = load(id);
-  if (!img) return null;
-  const key = `${id}|${paint}|${vinyl}|${vinylColor}`;
+  vinyl: VinylStyle = 'none',
+  vinylColor = '#ffffff'
+): HTMLCanvasElement {
   const cached = tintCache.get(key);
   if (cached) return cached;
 
   const w = img.naturalWidth;
   const h = img.naturalHeight;
 
-  // Colour layer: paint + vinyl decals
   const color = document.createElement('canvas');
   color.width = w;
   color.height = h;
@@ -94,7 +100,27 @@ export function getTintedCarSprite(
   oc.drawImage(img, 0, 0);
   oc.globalCompositeOperation = 'source-over';
 
-  if (tintCache.size > 60) tintCache.clear();
+  if (tintCache.size > 120) tintCache.clear();
   tintCache.set(key, out);
   return out;
+}
+
+/** Player / rival sports car, recoloured. Null while the image is still loading. */
+export function getTintedCarSprite(
+  id: CarBodyId,
+  paint: string,
+  vinyl: VinylStyle,
+  vinylColor: string
+): HTMLCanvasElement | null {
+  const img = loadPath(`cars/${id}.png`);
+  if (!img) return null;
+  return tint(`car|${id}|${paint}|${vinyl}|${vinylColor}`, img, paint, vinyl, vinylColor);
+}
+
+/** Traffic / police / heavy vehicle sprite. Police keeps its own livery. */
+export function getNpcSprite(id: NpcSpriteId, paint: string): HTMLCanvasElement | HTMLImageElement | null {
+  const img = loadPath(`npc/${id}.png`);
+  if (!img) return null;
+  if (id === 'police') return img;
+  return tint(`npc|${id}|${paint}`, img, paint);
 }
