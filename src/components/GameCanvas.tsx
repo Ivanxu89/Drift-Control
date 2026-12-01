@@ -2,13 +2,14 @@ import { useEffect, useRef } from 'react';
 import { soundFX } from '../game/audio';
 import { DriftEngine, InputState } from '../game/engine';
 import { renderWorld25D } from '../game/renderer';
-import { CarBodyId, CarCustomization, GameMode, HudSnapshot, RaceResult, TrackData } from '../game/types';
+import { CarBodyId, CarCustomization, FreeRoamDifficulty, GameMode, HudSnapshot, RaceResult, TrackData } from '../game/types';
 
 interface GameCanvasProps {
   track: TrackData;
   carId: CarBodyId;
   custom: CarCustomization;
   mode: GameMode;
+  difficulty: FreeRoamDifficulty;
   attractMode: boolean;
   paused: boolean;
   sessionKey: number;
@@ -24,6 +25,7 @@ export function GameCanvas({
   carId,
   custom,
   mode,
+  difficulty,
   attractMode,
   paused,
   sessionKey,
@@ -53,7 +55,8 @@ export function GameCanvas({
       {
         onHudUpdate: (hud) => callbacksRef.current.onHudUpdate(hud),
         onFinish: (res) => callbacksRef.current.onFinish(res),
-      }
+      },
+      difficulty
     );
     engineRef.current = engine;
     if (finishFreeRoamRef) {
@@ -62,7 +65,7 @@ export function GameCanvas({
     return () => {
       if (finishFreeRoamRef) finishFreeRoamRef.current = null;
     };
-  }, [track, carId, custom, mode, attractMode, sessionKey, finishFreeRoamRef]);
+  }, [track, carId, custom, mode, difficulty, attractMode, sessionKey, finishFreeRoamRef]);
 
   useEffect(() => {
     const container = containerRef.current;

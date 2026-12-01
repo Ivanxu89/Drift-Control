@@ -1,11 +1,18 @@
 import { Compass, Flag, Play, ShieldAlert, Timer, Trophy, X } from 'lucide-react';
 import { TRACKS } from '../game/tracks';
-import { GameMode, SaveState, TrackData, TrackId } from '../game/types';
+import { FREEROAM_POLICE_COUNT, FreeRoamDifficulty, GameMode, SaveState, TrackData, TrackId } from '../game/types';
+
+const DIFFICULTIES: Array<{ id: FreeRoamDifficulty; label: string; jp: string; color: string }> = [
+  { id: 'easy', label: 'Fácil', jp: 'イージー', color: '#7CFFB2' },
+  { id: 'medium', label: 'Medio', jp: 'ノーマル', color: '#FFC83D' },
+  { id: 'hard', label: 'Difícil', jp: 'ハード', color: '#FF4D6D' },
+];
 
 interface TrackSelectModalProps {
   save: SaveState;
   onSelectTrack: (trackId: TrackId) => void;
   onSelectMode: (mode: GameMode) => void;
+  onSelectDifficulty: (difficulty: FreeRoamDifficulty) => void;
   onClose: () => void;
   onStartRace: () => void;
 }
@@ -83,6 +90,7 @@ export function TrackSelectModal({
   save,
   onSelectTrack,
   onSelectMode,
+  onSelectDifficulty,
   onClose,
   onStartRace,
 }: TrackSelectModalProps) {
@@ -167,6 +175,42 @@ export function TrackSelectModal({
             </button>
           </div>
         </div>
+
+        {/* Free-roam difficulty: number of patrol cars */}
+        {save.selectedMode === 'freeroam' && (
+          <div className="px-5 py-3.5 bg-[#140D1D] border-b border-white/10 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+            <div>
+              <span className="text-xs font-semibold text-slate-300">Dificultad del Modo Libre</span>
+              <p className="text-[11px] text-slate-500">Cuantas más patrullas, más difícil escapar</p>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#1C132A] border border-white/10 xl:w-[760px]" role="radiogroup" aria-label="Dificultad del Modo Libre">
+              {DIFFICULTIES.map((d) => {
+                const active = save.freeroamDifficulty === d.id;
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => onSelectDifficulty(d.id)}
+                    className={`flex flex-col items-center justify-center py-2 px-3 rounded-lg transition-colors duration-150 cursor-pointer min-h-[52px] ${
+                      active ? 'text-[#100B18]' : 'text-slate-300 hover:text-white'
+                    }`}
+                    style={active ? { backgroundColor: d.color } : undefined}
+                  >
+                    <span className="font-display text-sm font-bold leading-tight">
+                      {d.label} <span className="font-jp text-[10px] opacity-70">{d.jp}</span>
+                    </span>
+                    <span className="flex items-center gap-1 text-[11px] font-semibold">
+                      <ShieldAlert className="w-3.5 h-3.5" />
+                      {FREEROAM_POLICE_COUNT[d.id]} coches de policía
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* 4 District Cards */}
         <div className="flex-1 overflow-y-auto p-5 grid grid-cols-1 md:grid-cols-2 gap-4">

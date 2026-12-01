@@ -12,6 +12,7 @@ import { getTrackById } from './game/tracks';
 import {
   CarBodyId,
   CarCustomization,
+  FreeRoamDifficulty,
   GameMode,
   GameScreen,
   HudSnapshot,
@@ -281,6 +282,14 @@ export default function App() {
     [updateSave]
   );
 
+  const handleSelectDifficulty = useCallback(
+    (freeroamDifficulty: FreeRoamDifficulty) => {
+      soundFX.click();
+      updateSave((prev) => ({ ...prev, freeroamDifficulty }));
+    },
+    [updateSave]
+  );
+
   const handleChangePilotName = useCallback(
     (pilotName: string) => {
       updateSave((prev) => ({ ...prev, pilotName }));
@@ -319,6 +328,7 @@ export default function App() {
         carId={save.selectedCar}
         custom={activeCustom}
         mode={save.selectedMode}
+        difficulty={save.freeroamDifficulty}
         attractMode={screen === 'TITLE_MENU'}
         paused={screen === 'PAUSED' || screen === 'RESULTS' || overlayModal !== 'none'}
         sessionKey={sessionKey}
@@ -337,6 +347,7 @@ export default function App() {
           custom={activeCustom}
           selectedTrack={save.selectedTrack}
           selectedMode={save.selectedMode}
+          difficulty={save.freeroamDifficulty}
           muted={save.muted}
           onStartRace={startRace}
           onOpenGarage={() => {
@@ -440,6 +451,7 @@ export default function App() {
           save={save}
           onSelectTrack={handleSelectTrack}
           onSelectMode={handleSelectMode}
+          onSelectDifficulty={handleSelectDifficulty}
           onClose={() => {
             soundFX.click();
             setOverlayModal('none');

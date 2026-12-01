@@ -1,5 +1,9 @@
 export type GameScreen = 'TITLE_MENU' | 'PLAYING' | 'PAUSED' | 'RESULTS';
 export type GameMode = 'freeroam' | 'pursuit' | 'race' | 'drift';
+export type FreeRoamDifficulty = 'easy' | 'medium' | 'hard';
+
+/** Police cruisers patrolling the city in Modo Libre for each difficulty. */
+export const FREEROAM_POLICE_COUNT: Record<FreeRoamDifficulty, number> = { easy: 2, medium: 4, hard: 6 };
 
 export type CarBodyId = 'relampago' | 'sombra' | 'vipera' | 'kitsune' | 'titan';
 export type NpcVehicleKind = 'car' | 'truck' | 'bus';
@@ -241,6 +245,7 @@ export interface SaveState {
   selectedCar: CarBodyId;
   selectedTrack: TrackId;
   selectedMode: GameMode;
+  freeroamDifficulty: FreeRoamDifficulty;
   unlockedCars: CarBodyId[];
   unlockedCosmetics: Record<string, boolean>;
   customizations: Record<CarBodyId, CarCustomization>;
