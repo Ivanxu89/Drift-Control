@@ -1,3 +1,4 @@
+import { ReactNode } from 'react';
 import { Coins, Pause, Shield, Siren, Volume2, VolumeX, Zap } from 'lucide-react';
 import { HudSnapshot, TrackData } from '../game/types';
 
@@ -18,14 +19,87 @@ function formatClock(ms: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
 }
 
-export function RaceHud({
-  track,
-  hud,
-  muted,
-  onPause,
-  onToggleMute,
-  onTurboPress,
-}: RaceHudProps) {
+function Stat({ label, children, className = '' }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <div className={className}>
+      <div className="hud-label">{label}</div>
+      <div className="font-display font-bold leading-none tabular-nums mt-1">{children}</div>
+    </div>
+  );
+}
+
+const Divider = ({ className = '' }: { className?: string }) => (
+  <div className={`h-9 w-px bg-gradient-to-b from-transparent via-white/20 to-transparent ${className}`} />
+);
+
+function Shields({ lives, maxLives, className = '' }: { lives: number; maxLives: number; className?: string }) {
+  return (
+    <div className={`flex items-center gap-1 ${className}`} aria-label={`Escudos ${lives} de ${maxLives}`}>
+      {Array.from({ length: maxLives }).map((_, idx) => (
+        <Shield
+          key={idx}
+          className={`w-4 h-4 transition-colors ${idx < lives ? 'text-[#2EE6D6] fill-[#2EE6D6]/30' : 'text-white/15'}`}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** 240° arc speedometer with turbo ring */
+function Speedometer({ speed, turbo, turboActive }: { speed: number; turbo: number; turboActive: boolean }) {
+  const R = 52;
+  const C = 2 * Math.PI * R;
+  const arc = C * (240 / 360);
+  const speedFrac = Math.min(1, speed / 360);
+  const turboFrac = Math.min(1, turbo / 100);
+  const R2 = 44;
+  const C2 = 2 * Math.PI * R2;
+  const arc2 = C2 * (240 / 360);
+  return (
+    <div className="relative w-[136px] h-[136px]">
+      <svg viewBox="0 0 136 136" className="absolute inset-0 w-full h-auto" style={{ transform: 'rotate(150deg)' }}>
+        <defs>
+          <linearGradient id="spdGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#2EE6D6" />
+            <stop offset="100%" stopColor="#FF2E88" />
+          </linearGradient>
+        </defs>
+        <circle cx="68" cy="68" r={R} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="7" strokeDasharray={`${arc} ${C}`} strokeLinecap="round" />
+        <circle
+          cx="68"
+          cy="68"
+          r={R}
+          fill="none"
+          stroke="url(#spdGrad)"
+          strokeWidth="7"
+          strokeDasharray={`${arc * speedFrac} ${C}`}
+          strokeLinecap="round"
+          style={{ transition: 'stroke-dasharray 120ms linear', filter: 'drop-shadow(0 0 6px rgba(46,230,214,0.6))' }}
+        />
+        <circle cx="68" cy="68" r={R2} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="3" strokeDasharray={`${arc2} ${C2}`} />
+        <circle
+          cx="68"
+          cy="68"
+          r={R2}
+          fill="none"
+          stroke={turboActive ? '#FFC83D' : '#7DF9EE'}
+          strokeWidth="3"
+          strokeDasharray={`${arc2 * turboFrac} ${C2}`}
+          style={{ transition: 'stroke-dasharray 120ms linear' }}
+        />
+      </svg>
+      <div className="absolute inset-x-0 top-[42px] text-center">
+        <div className="font-display text-4xl font-bold italic text-white tabular-nums leading-none">{speed}</div>
+        <div className="hud-label mt-1">km/h</div>
+        <div className={`mt-1 text-[10px] font-display font-bold tabular-nums ${turboActive ? 'text-[#FFC83D]' : 'text-[#7DF9EE]'}`}>
+          NITRO {turbo}%
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function RaceHud({ track, hud, muted, onPause, onToggleMute, onTurboPress }: RaceHudProps) {
   const b = track.bounds;
   const bw = Math.max(1, b.maxX - b.minX);
   const bh = Math.max(1, b.maxY - b.minY);
@@ -40,110 +114,72 @@ export function RaceHud({
 
   const px = hud.playerNormPos.x * 76 + 7;
   const py = hud.playerNormPos.y * 56 + 7;
+  const showCombo = hud.phase === 'active' && hud.isDrifting && hud.driftCombo > 0;
 
   return (
     <div className="absolute inset-0 z-10 flex flex-col justify-between p-3 md:p-5 pointer-events-none">
-      {/* Top Perimeter Bar */}
+      {/* Top bar */}
       <div className="flex items-start justify-between gap-3">
-        {/* Top-Left: Mode-specific Status Cluster */}
-        <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[#0B1120]/90 border border-white/12">
+        <div className="glass cut flex items-center gap-4 pl-4 pr-5 py-2.5 text-white">
           {hud.mode === 'drift' && (
             <>
-              <div>
-                <div className="text-[11px] font-semibold text-slate-400">TIEMPO</div>
-                <div
-                  className={`font-display text-3xl font-extrabold leading-none tabular-nums ${
-                    hud.timeLeft <= 8 ? 'text-[#FB7185]' : 'text-white'
-                  }`}
-                >
-                  {Math.ceil(hud.timeLeft)}s
-                </div>
-              </div>
-              <div className="h-8 w-px bg-white/12" />
-              <div className="flex items-center gap-1" aria-label={`Escudos ${hud.lives} de ${hud.maxLives}`}>
-                {Array.from({ length: hud.maxLives }).map((_, idx) => (
-                  <Shield
-                    key={idx}
-                    className={`w-4 h-4 ${
-                      idx < hud.lives ? 'text-[#22D3EE] fill-[#22D3EE]/30' : 'text-slate-600'
-                    }`}
-                  />
-                ))}
-              </div>
+              <Stat label="Tiempo">
+                <span className={`text-3xl ${hud.timeLeft <= 8 ? 'text-[#FF4D6D] glow-sakura' : ''}`}>{Math.ceil(hud.timeLeft)}s</span>
+              </Stat>
+              <Divider />
+              <Shields lives={hud.lives} maxLives={hud.maxLives} />
             </>
           )}
 
           {hud.mode === 'race' && (
-            <div className="flex items-center gap-4">
-              <div>
-                <div className="text-[11px] font-semibold text-slate-400">POSICIÓN</div>
-                <div className="font-display text-3xl font-extrabold leading-none text-[#F5B82E] tabular-nums">
-                  {hud.position}<span className="text-base text-slate-400">/{hud.totalRacers}</span>
-                </div>
-              </div>
-              <div className="h-8 w-px bg-white/12" />
-              <div>
-                <div className="text-[11px] font-semibold text-slate-400">VUELTA</div>
-                <div className="font-display text-3xl font-extrabold leading-none text-white tabular-nums">
-                  {hud.currentLap}/{hud.totalLaps}
-                </div>
-              </div>
-              <div className="h-8 w-px bg-white/12 hidden sm:block" />
-              <div className="hidden sm:block">
-                <div className="text-[11px] font-semibold text-slate-400">CRONO</div>
-                <div className="font-display text-2xl font-bold leading-none text-[#22D3EE] tabular-nums">
-                  {formatClock(hud.elapsedMs)}
-                </div>
-              </div>
-            </div>
+            <>
+              <Stat label="Posición">
+                <span className="text-4xl italic text-[#FF2E88] glow-sakura">{hud.position}</span>
+                <span className="text-base text-slate-400">/{hud.totalRacers}</span>
+              </Stat>
+              <Divider />
+              <Stat label="Vuelta">
+                <span className="text-3xl">
+                  {hud.currentLap}
+                  <span className="text-base text-slate-400">/{hud.totalLaps}</span>
+                </span>
+              </Stat>
+              <Divider className="hidden sm:block" />
+              <Stat label="Crono" className="hidden sm:block">
+                <span className="text-2xl text-[#2EE6D6]">{formatClock(hud.elapsedMs)}</span>
+              </Stat>
+            </>
           )}
 
           {hud.mode === 'pursuit' && (
-            <div className="flex items-center gap-3.5">
+            <>
+              <Stat label="Supervivencia">
+                <span className="text-3xl">{formatClock(hud.elapsedMs)}</span>
+              </Stat>
+              <Divider />
               <div>
-                <div className="text-[11px] font-semibold text-slate-400">SUPERVIVENCIA</div>
-                <div className="font-display text-3xl font-extrabold leading-none text-white tabular-nums">
-                  {formatClock(hud.elapsedMs)}
-                </div>
-              </div>
-              <div className="h-8 w-px bg-white/12" />
-              <div>
-                <div className="text-[11px] font-semibold text-slate-400">BÚSQUEDA</div>
-                <div className="flex items-center gap-1 mt-0.5">
+                <div className="hud-label">Búsqueda</div>
+                <div className="flex items-center gap-1 mt-1.5">
                   {[1, 2, 3, 4].map((lvl) => (
-                    <Siren
-                      key={lvl}
-                      className={`w-4 h-4 ${
-                        lvl <= hud.wantedLevel ? 'text-[#FB7185]' : 'text-slate-600'
-                      }`}
-                    />
+                    <Siren key={lvl} className={`w-4 h-4 ${lvl <= hud.wantedLevel ? 'text-[#FF4D6D]' : 'text-white/15'}`} />
                   ))}
                 </div>
               </div>
-              <div className="h-8 w-px bg-white/12 hidden sm:block" />
-              <div className="hidden sm:flex items-center gap-1" aria-label={`Escudos ${hud.lives} de ${hud.maxLives}`}>
-                {Array.from({ length: hud.maxLives }).map((_, idx) => (
-                  <Shield
-                    key={idx}
-                    className={`w-4 h-4 ${
-                      idx < hud.lives ? 'text-[#22D3EE] fill-[#22D3EE]/30' : 'text-slate-600'
-                    }`}
-                  />
-                ))}
-              </div>
-            </div>
+              <Divider className="hidden sm:block" />
+              <Shields lives={hud.lives} maxLives={hud.maxLives} className="hidden sm:flex" />
+            </>
           )}
+
           {hud.mode === 'freeroam' && (
-            <div className="flex items-center gap-3.5">
-              <div>
-                <div className="text-[11px] font-semibold text-slate-400">ESTADO POLICIAL</div>
-                <div
-                  className={`font-display text-2xl font-extrabold leading-none ${
+            <>
+              <Stat label="Estado policial">
+                <span
+                  className={`text-xl ${
                     hud.wantedState === 'chased'
-                      ? 'text-[#FB7185]'
+                      ? 'text-[#FF4D6D]'
                       : hud.wantedState === 'evading'
-                      ? 'text-[#34D399]'
-                      : 'text-[#22D3EE]'
+                      ? 'text-[#7CFFB2]'
+                      : 'text-[#2EE6D6]'
                   }`}
                 >
                   {hud.wantedState === 'chased'
@@ -151,116 +187,106 @@ export function RaceHud({
                     : hud.wantedState === 'evading'
                     ? `DESPISTANDO ${hud.evadeProgress}%`
                     : 'PATRULLA'}
-                </div>
-              </div>
-              <div className="h-8 w-px bg-white/12" />
-              <div>
-                <div className="text-[11px] font-semibold text-slate-400">EVADIDAS</div>
-                <div className="font-display text-3xl font-extrabold leading-none text-[#34D399] tabular-nums">
-                  {hud.evadedCount}
-                </div>
-              </div>
-              <div className="h-8 w-px bg-white/12 hidden sm:block" />
-              <div className="hidden sm:flex items-center gap-1" aria-label={`Escudos ${hud.lives} de ${hud.maxLives}`}>
-                {Array.from({ length: hud.maxLives }).map((_, idx) => (
-                  <Shield
-                    key={idx}
-                    className={`w-4 h-4 ${
-                      idx < hud.lives ? 'text-[#22D3EE] fill-[#22D3EE]/30' : 'text-slate-600'
-                    }`}
-                  />
-                ))}
-              </div>
-            </div>
+                </span>
+              </Stat>
+              <Divider />
+              <Stat label="Evadidas">
+                <span className="text-3xl text-[#7CFFB2]">{hud.evadedCount}</span>
+              </Stat>
+              <Divider className="hidden sm:block" />
+              <Shields lives={hud.lives} maxLives={hud.maxLives} className="hidden sm:flex" />
+            </>
           )}
         </div>
 
-        {/* Top-Right: Score / Coins + Controls */}
-        <div className="flex items-center gap-2.5">
-          <div className="flex items-center gap-4 px-3.5 py-2.5 rounded-xl bg-[#0B1120]/90 border border-white/12">
-            <div className="text-right">
-              <div className="text-[11px] font-semibold text-slate-400">PUNTOS</div>
-              <div className="font-display text-3xl font-extrabold leading-none text-[#F5B82E] tabular-nums">
-                {hud.score.toLocaleString('es-ES')}
-              </div>
-            </div>
-            <div className="h-8 w-px bg-white/12" />
-            <div className="flex items-center gap-1.5 text-sm font-bold text-slate-100 tabular-nums">
-              <Coins className="w-4 h-4 text-[#F5B82E]" />
-              <span>+{hud.coinsEarned}</span>
+        <div className="flex items-start gap-2">
+          <div className="glass cut flex items-center gap-4 pl-5 pr-4 py-2.5">
+            <Stat label="Puntos" className="text-right">
+              <span className="text-3xl text-white">{hud.score.toLocaleString('es-ES')}</span>
+            </Stat>
+            <Divider />
+            <div className="flex items-center gap-1.5 font-display text-base font-bold text-[#FFC83D] tabular-nums">
+              <Coins className="w-4 h-4" />+{hud.coinsEarned}
             </div>
           </div>
-
           <button
             type="button"
             onClick={onToggleMute}
             aria-label={muted ? 'Activar sonido' : 'Silenciar'}
-            className="pointer-events-auto p-3 rounded-xl bg-[#0B1120]/90 border border-white/12 text-slate-200 hover:border-white/30 cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center"
+            className="glass cut-sm pointer-events-auto grid place-items-center w-11 h-11 text-slate-200 hover:text-white cursor-pointer"
           >
-            {muted ? <VolumeX className="w-5 h-5 text-slate-400" /> : <Volume2 className="w-5 h-5 text-[#22D3EE]" />}
+            {muted ? <VolumeX className="w-5 h-5 text-slate-400" /> : <Volume2 className="w-5 h-5 text-[#2EE6D6]" />}
           </button>
-
           <button
             type="button"
             onClick={onPause}
             aria-label="Pausar partida"
-            className="pointer-events-auto p-3 rounded-xl bg-[#0B1120]/90 border border-white/12 text-slate-200 hover:border-white/30 cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center"
+            className="glass cut-sm pointer-events-auto grid place-items-center w-11 h-11 text-slate-200 hover:text-white cursor-pointer"
           >
             <Pause className="w-5 h-5" />
           </button>
         </div>
       </div>
 
-      {/* Center Countdown, Event Banner, or Police Arrest Bar */}
+      {/* Center: countdown / banner / drift combo / arrest bars */}
       <div className="flex flex-col items-center justify-center gap-3">
         {hud.phase === 'countdown' && (
-          <div
-            className="font-display text-8xl font-extrabold italic text-[#F5B82E] tabular-nums"
-            style={{ textShadow: '0 6px 0 #060A14' }}
-          >
-            {hud.countdownVal}
+          <div key={hud.countdownVal} className="relative grid place-items-center w-44 h-44">
+            <div className="countdown-ring absolute inset-0 rounded-full border-4 border-[#FF2E88]" />
+            <div className="absolute inset-4 rounded-full border border-white/15 glass" />
+            <div className="relative font-display text-8xl font-bold italic text-white glow-sakura tabular-nums anim-in">
+              {hud.countdownVal}
+            </div>
           </div>
         )}
         {hud.phase === 'active' && hud.bannerText && (
           <div
-            className="font-display text-3xl md:text-4xl font-extrabold italic tracking-wide"
-            style={{ color: hud.bannerColor, textShadow: '0 4px 0 #060A14' }}
+            className="anim-in font-display text-3xl md:text-5xl font-bold italic tracking-wide px-6 py-1"
+            style={{ color: hud.bannerColor, textShadow: `0 0 24px ${hud.bannerColor}99, 0 4px 0 #040308` }}
           >
             {hud.bannerText}
           </div>
         )}
+        {showCombo && (
+          <div className="flex flex-col items-center">
+            <div className="font-jp text-xs font-bold tracking-[0.4em] text-[#FF7AB5]">ドリフト</div>
+            <div className="font-display text-4xl md:text-5xl font-bold italic text-white glow-sakura tabular-nums leading-none">
+              +{hud.driftCombo.toLocaleString('es-ES')}
+            </div>
+            {hud.driftMultiplier > 1 && (
+              <div className="mt-1 px-2.5 py-0.5 rounded-full bg-[#FFC83D] text-[#1A1200] font-display text-sm font-bold">
+                x{Number.isInteger(hud.driftMultiplier) ? hud.driftMultiplier : hud.driftMultiplier.toFixed(1)}
+              </div>
+            )}
+          </div>
+        )}
         {(hud.mode === 'pursuit' || hud.mode === 'freeroam') && hud.arrestProgress > 8 && (
-          <div className="w-56 px-3 py-2 rounded-xl bg-[#0B1120]/95 border border-[#FB7185] text-center">
-            <div className="text-[11px] font-bold text-[#FB7185] mb-1 tabular-nums">
+          <div className="glass cut-sm w-64 px-3 py-2 border-[#FF4D6D]/70 text-center">
+            <div className="text-[11px] font-display font-bold tracking-widest text-[#FF4D6D] mb-1 tabular-nums">
               ¡DETENCIÓN EN CURSO! {hud.arrestProgress}%
             </div>
-            <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
-              <div
-                className="h-full bg-[#FB7185] transition-all duration-100"
-                style={{ width: `${hud.arrestProgress}%` }}
-              />
+            <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+              <div className="h-full bg-[#FF4D6D] transition-all duration-100" style={{ width: `${hud.arrestProgress}%` }} />
             </div>
           </div>
         )}
         {hud.mode === 'freeroam' && hud.wantedState === 'evading' && hud.arrestProgress <= 8 && (
-          <div className="w-60 px-3 py-2 rounded-xl bg-[#0B1120]/95 border border-[#34D399] text-center">
-            <div className="text-[11px] font-bold text-[#34D399] mb-1 tabular-nums">
-              FUERA DE VISTA · DESPISTANDO {hud.evadeProgress}%
+          <div className="glass cut-sm w-64 px-3 py-2 border-[#7CFFB2]/60 text-center">
+            <div className="text-[11px] font-display font-bold tracking-widest text-[#7CFFB2] mb-1 tabular-nums">
+              FUERA DE VISTA · {hud.evadeProgress}%
             </div>
-            <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
-              <div
-                className="h-full bg-[#34D399] transition-all duration-100"
-                style={{ width: `${hud.evadeProgress}%` }}
-              />
+            <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+              <div className="h-full bg-[#7CFFB2] transition-all duration-100" style={{ width: `${hud.evadeProgress}%` }} />
             </div>
           </div>
         )}
       </div>
 
-      {/* Bottom Perimeter Bar: Minimap (with NPC dots!) + Speed & Turbo */}
+      {/* Bottom: minimap + speedometer + turbo */}
       <div className="flex items-end justify-between gap-3">
-        <div className="hidden sm:block p-2 rounded-xl bg-[#0B1120]/90 border border-white/12">
-          <svg viewBox="0 0 90 70" className="w-[90px] h-[70px]">
+        <div className="hidden sm:block glass cut p-2.5">
+          <div className="hud-label mb-1 px-0.5">Mapa</div>
+          <svg viewBox="0 0 90 70" className="w-[120px] h-[94px]">
             {hud.mode === 'freeroam' ? (
               track.cityGrid.streetCoords.map((c, idx) => {
                 const gb = track.cityGrid.bounds;
@@ -270,60 +296,42 @@ export function RaceHud({
                 const ny = ((c - gb.minY) / gh) * 56 + 7;
                 return (
                   <g key={idx}>
-                    <line x1={7} y1={ny} x2={83} y2={ny} stroke="rgba(255,255,255,0.22)" strokeWidth="1.6" />
-                    <line x1={nx} y1={7} x2={nx} y2={63} stroke="rgba(255,255,255,0.22)" strokeWidth="1.6" />
+                    <line x1={7} y1={ny} x2={83} y2={ny} stroke="rgba(255,255,255,0.18)" strokeWidth="1.6" />
+                    <line x1={nx} y1={7} x2={nx} y2={63} stroke="rgba(255,255,255,0.18)" strokeWidth="1.6" />
                   </g>
                 );
               })
             ) : (
-              <polygon
-                points={miniPath}
-                fill="none"
-                stroke="rgba(255,255,255,0.28)"
-                strokeWidth="4"
-                strokeLinejoin="round"
-              />
+              <>
+                <polygon points={miniPath} fill="none" stroke="rgba(46,230,214,0.18)" strokeWidth="7" strokeLinejoin="round" />
+                <polygon points={miniPath} fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="1.6" strokeLinejoin="round" />
+              </>
             )}
             {hud.npcDots.map((dot, idx) => (
               <circle
                 key={idx}
                 cx={dot.x * 76 + 7}
                 cy={dot.y * 56 + 7}
-                r={dot.kind === 'police' ? '3.4' : dot.kind === 'rival' ? '3.1' : '2.0'}
+                r={dot.kind === 'police' ? 3.4 : dot.kind === 'rival' ? 3.1 : 2}
                 fill={
                   dot.kind === 'police'
                     ? dot.alerted === false
                       ? '#38BDF8'
-                      : '#FB7185'
+                      : '#FF4D6D'
                     : dot.kind === 'rival'
-                    ? '#F5B82E'
+                    ? '#FFC83D'
                     : '#94A3B8'
                 }
               />
             ))}
-            <circle cx={px} cy={py} r="4.2" fill="#22D3EE" stroke="#060A14" strokeWidth="1.5" />
+            <circle cx={px} cy={py} r="6" fill="#FF2E88" opacity="0.35" />
+            <circle cx={px} cy={py} r="3.6" fill="#FF2E88" stroke="#fff" strokeWidth="1.2" />
           </svg>
         </div>
 
-        <div className="ml-auto flex items-end gap-2.5">
-          <div className="px-3.5 py-2.5 rounded-xl bg-[#0B1120]/90 border border-white/12 min-w-[155px]">
-            <div className="flex items-baseline justify-between mb-1.5">
-              <span className="font-display text-2xl font-extrabold text-white tabular-nums">
-                {hud.speedKmh} <small className="text-xs font-semibold text-slate-400">km/h</small>
-              </span>
-              <span className="text-[11px] font-bold text-[#22D3EE] tabular-nums">
-                TURBO {hud.turbo}%
-              </span>
-            </div>
-            <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
-              <div
-                className="h-full rounded-full transition-all duration-100"
-                style={{
-                  width: `${hud.turbo}%`,
-                  backgroundColor: hud.turboActive ? '#F5B82E' : '#22D3EE',
-                }}
-              />
-            </div>
+        <div className="ml-auto flex items-end gap-3">
+          <div className="glass rounded-full p-1.5">
+            <Speedometer speed={hud.speedKmh} turbo={hud.turbo} turboActive={hud.turboActive} />
           </div>
 
           <button
@@ -338,16 +346,19 @@ export function RaceHud({
             }}
             onPointerLeave={() => onTurboPress(false)}
             onPointerCancel={() => onTurboPress(false)}
-            className={`pointer-events-auto flex items-center gap-2 px-4 py-3.5 rounded-xl border font-display text-lg font-extrabold tracking-wide cursor-pointer select-none min-h-[52px] transition-colors duration-100 ${
+            aria-label="Turbo"
+            className={`pointer-events-auto grid place-items-center w-[84px] h-[84px] rounded-full font-display font-bold italic cursor-pointer select-none transition-all duration-100 ${
               hud.turboActive
-                ? 'bg-[#F5B82E] border-[#FDE047] text-[#0A0F1C]'
+                ? 'bg-gradient-to-br from-[#FFC83D] to-[#FF8A3D] text-[#1A1200] scale-95 shadow-[0_0_32px_rgba(255,200,61,0.7)]'
                 : hud.turbo > 8
-                ? 'bg-[#12223C] border-[#22D3EE] text-[#22D3EE]'
-                : 'bg-[#0B1120]/90 border-white/10 text-slate-500'
+                ? 'btn-primary text-white'
+                : 'glass text-slate-500'
             }`}
           >
-            <Zap className="w-4 h-4 fill-current" />
-            <span>TURBO</span>
+            <span className="flex flex-col items-center leading-none">
+              <Zap className="w-6 h-6 fill-current mb-1" />
+              <span className="text-sm tracking-wider">NITRO</span>
+            </span>
           </button>
         </div>
       </div>

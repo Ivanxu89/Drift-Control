@@ -7,7 +7,7 @@ export const CAR_CATALOG: CarCatalogEntry[] = [
     category: 'Coupé Urbano',
     description: 'Equilibrio perfecto entre estabilidad y deslizamiento limpio para dominar cualquier esquina.',
     price: 0,
-    defaultPaint: '#2563EB',
+    defaultPaint: '#178C97',
     defaultVinylColor: '#F8FAFC',
     defaultNeon: '#22D3EE',
     width: 22,
@@ -124,6 +124,7 @@ export const CAR_CATALOG: CarCatalogEntry[] = [
 ];
 
 export const PAINT_SWATCHES: Array<{ name: string; color: string; price: number }> = [
+  { name: 'Turquesa GT', color: '#178C97', price: 0 },
   { name: 'Azul Eléctrico', color: '#2563EB', price: 0 },
   { name: 'Ámbar Urbano', color: '#F59E0B', price: 0 },
   { name: 'Rojo Carmesí', color: '#E11D48', price: 60 },

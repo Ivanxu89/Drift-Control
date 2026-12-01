@@ -1,12 +1,14 @@
-import { useEffect } from 'react';
-import { CarFront, Coins, MapPin, Play, Trophy, Volume2, VolumeX, Wrench } from 'lucide-react';
+import { ReactNode, useEffect, useState } from 'react';
+import { getTintedCarSprite } from '../game/carSprites';
+import { ChevronRight, Coins, MapPin, Music2, Play, Trophy, Volume2, VolumeX, Wrench } from 'lucide-react';
 import { getCarEntry } from '../game/catalog';
 import { getTrackById } from '../game/tracks';
-import { CarBodyId, GameMode, TrackId } from '../game/types';
+import { CarBodyId, CarCustomization, GameMode, TrackId } from '../game/types';
 
 interface MainMenuProps {
   coins: number;
   selectedCar: CarBodyId;
+  custom: CarCustomization;
   selectedTrack: TrackId;
   selectedMode: GameMode;
   muted: boolean;
@@ -17,16 +19,27 @@ interface MainMenuProps {
   onToggleMute: () => void;
 }
 
-const MODE_LABELS: Record<GameMode, string> = {
-  freeroam: 'Modo Libre · Ciudad Abierta',
-  pursuit: 'Persecución Policial · Supervivencia',
-  race: 'Carrera con Rivales · 3 vueltas',
-  drift: 'Derrape Arcade · 45 s',
+const MODE_LABELS: Record<GameMode, { title: string; sub: string }> = {
+  freeroam: { title: 'Modo Libre', sub: 'Ciudad abierta' },
+  pursuit: { title: 'Persecución', sub: 'Supervivencia policial' },
+  race: { title: 'Carrera', sub: 'Rivales · 3 vueltas' },
+  drift: { title: 'Derrape Arcade', sub: 'Contrarreloj 45 s' },
 };
+
+const BASE = import.meta.env.BASE_URL;
+
+function Keycap({ children }: { children: ReactNode }) {
+  return (
+    <kbd className="inline-flex items-center justify-center min-w-[26px] h-[24px] px-1.5 rounded-md border border-white/20 bg-white/5 text-[11px] font-display font-semibold text-slate-200 shadow-[0_2px_0_rgba(255,255,255,0.08)]">
+      {children}
+    </kbd>
+  );
+}
 
 export function MainMenu({
   coins,
   selectedCar,
+  custom,
   selectedTrack,
   selectedMode,
   muted,
@@ -38,6 +51,21 @@ export function MainMenu({
 }: MainMenuProps) {
   const car = getCarEntry(selectedCar);
   const track = getTrackById(selectedTrack);
+  const mode = MODE_LABELS[selectedMode];
+  const [thumb, setThumb] = useState(`${BASE}assets/cars/${selectedCar}.png`);
+
+  // Paint the menu thumbnail with the player's real colours once the sprite is loaded
+  useEffect(() => {
+    let tries = 0;
+    const id = window.setInterval(() => {
+      const c = getTintedCarSprite(selectedCar, custom.paintColor, custom.vinyl, custom.vinylColor);
+      if (c || ++tries > 40) {
+        if (c) setThumb(c.toDataURL());
+        window.clearInterval(id);
+      }
+    }, 50);
+    return () => window.clearInterval(id);
+  }, [selectedCar, custom.paintColor, custom.vinyl, custom.vinylColor]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -50,170 +78,173 @@ export function MainMenu({
     return () => window.removeEventListener('keydown', onKey);
   }, [onStartRace]);
 
+  const secondary = [
+    { label: 'Garaje', jp: 'ガレージ', icon: Wrench, color: '#2EE6D6', onClick: onOpenGarage },
+    { label: 'Pistas y modos', jp: 'コース', icon: MapPin, color: '#FFC83D', onClick: onOpenTracks },
+    { label: 'Ranking', jp: 'ランキング', icon: Trophy, color: '#FF2E88', onClick: onOpenRanking },
+  ];
+
   return (
-    <div className="absolute inset-0 z-10 flex flex-col justify-between pointer-events-none">
-      {/* Directional contrast scrim keeping right side open for the live 2.5D city drift view */}
+    <div className="absolute inset-0 z-10 flex flex-col justify-between pointer-events-none overflow-hidden">
+      {/* Key art (Magnific) */}
       <div
-        className="absolute inset-0 pointer-events-none"
+        className="absolute inset-0 bg-cover bg-center scale-105"
+        style={{ backgroundImage: `url(${BASE}assets/ui/menu_bg.jpg)`, backgroundPosition: '70% center' }}
+      />
+      <div
+        className="absolute inset-0"
         style={{
           background:
-            'linear-gradient(105deg, rgba(8,12,23,0.94) 0%, rgba(8,12,23,0.82) 44%, rgba(8,12,23,0.22) 100%)',
+            'linear-gradient(95deg, rgba(6,5,11,0.96) 0%, rgba(6,5,11,0.86) 34%, rgba(6,5,11,0.25) 62%, rgba(6,5,11,0.05) 100%), linear-gradient(0deg, rgba(6,5,11,0.9) 0%, rgba(6,5,11,0) 35%)',
         }}
       />
+      <div className="absolute inset-0 scanlines opacity-60" />
+      {/* Vertical katakana watermark */}
+      <div
+        className="hidden lg:block absolute right-8 top-1/2 -translate-y-1/2 font-jp font-black text-[64px] leading-none tracking-[0.2em] text-white/[0.06] select-none"
+        style={{ writingMode: 'vertical-rl' }}
+        aria-hidden="true"
+      >
+        ドリフト王
+      </div>
 
-      {/* Top Bar: Bank & Audio Toggle */}
-      <div className="relative z-10 flex items-center justify-between px-6 pt-5 md:px-10 md:pt-7 pointer-events-auto">
-        <div className="flex items-center gap-2.5 text-sm font-semibold text-slate-200 tabular-nums">
-          <Coins className="w-4 h-4 text-[#F5B82E]" />
-          <span>{coins.toLocaleString('es-ES')}</span>
-          <span className="text-slate-400 font-normal">monedas</span>
+      {/* Top bar */}
+      <div className="relative z-10 flex items-center justify-between gap-3 px-5 pt-5 md:px-10 md:pt-7 pointer-events-auto anim-in">
+        <div className="glass cut-sm flex items-center gap-2.5 pl-3 pr-4 py-2">
+          <span className="grid place-items-center w-7 h-7 rounded-full bg-[#FFC83D]/15">
+            <Coins className="w-4 h-4 text-[#FFC83D]" />
+          </span>
+          <span className="font-display text-lg font-bold text-white tabular-nums">
+            {coins.toLocaleString('es-ES')}
+          </span>
         </div>
 
         <button
           type="button"
           onClick={onToggleMute}
           aria-label={muted ? 'Activar sonido' : 'Silenciar sonido'}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#141C2E] border border-white/12 text-slate-200 hover:border-white/25 hover:text-white transition-colors duration-150 cursor-pointer min-h-[42px]"
+          className="glass cut-sm flex items-center gap-3 pl-3 pr-4 py-2 text-slate-200 hover:text-white cursor-pointer min-h-[44px]"
         >
-          {muted ? <VolumeX className="w-4 h-4 text-slate-400" /> : <Volume2 className="w-4 h-4 text-[#22D3EE]" />}
-          <span className="text-xs font-semibold whitespace-nowrap">
-            {muted ? 'Sonido desactivado' : 'Sonido activo'}
+          {muted ? (
+            <VolumeX className="w-4 h-4 text-slate-400" />
+          ) : (
+            <span className="flex items-end gap-[3px] h-4" aria-hidden="true">
+              {[0, 0.2, 0.4, 0.1].map((d, i) => (
+                <span key={i} className="eq-bar w-[3px] h-full rounded-sm bg-[#2EE6D6]" style={{ animationDelay: `${d}s` }} />
+              ))}
+            </span>
+          )}
+          <span className="hidden sm:flex flex-col items-start leading-tight">
+            <span className="text-[10px] font-display tracking-[0.2em] text-slate-400 uppercase">
+              {muted ? 'Sonido apagado' : 'Sonando'}
+            </span>
+            <span className="text-xs font-semibold flex items-center gap-1">
+              <Music2 className="w-3 h-3 text-[#FF2E88]" /> Tokyo Night House
+            </span>
           </span>
+          {!muted && <Volume2 className="w-4 h-4 text-slate-400 sm:hidden" />}
         </button>
       </div>
 
-      {/* Left Focal Lockup + Menu Actions */}
-      <div className="relative z-10 flex-1 flex items-center px-6 md:px-12 lg:px-16">
-        <div className="w-full max-w-[480px] pointer-events-auto">
-          {/* Bespoke SVG Title Lockup */}
-          <div className="mb-5">
-            <svg
-              viewBox="0 0 460 118"
-              className="w-full max-w-[400px] h-auto overflow-visible"
-              role="img"
-              aria-label="Asfalto Neón"
+      {/* Left lockup */}
+      <div className="relative z-10 flex-1 flex items-center px-5 md:px-12 lg:px-16">
+        <div className="w-full max-w-[500px] pointer-events-auto">
+          <div className="anim-in" style={{ animationDelay: '60ms' }}>
+            <div className="flex items-center gap-3 mb-2">
+              <span className="h-[3px] w-10 bg-gradient-to-r from-[#FF2E88] to-[#2EE6D6]" />
+              <span className="font-jp text-sm font-bold tracking-[0.35em] text-[#FF2E88]">ドリフト・コントロール</span>
+            </div>
+            <h1
+              className="font-display italic font-bold leading-[0.86] text-[64px] sm:text-[84px] tracking-tight"
+              style={{
+                background: 'linear-gradient(180deg, #FFFFFF 0%, #D9FBF7 55%, #2EE6D6 100%)',
+                WebkitBackgroundClip: 'text',
+                backgroundClip: 'text',
+                color: 'transparent',
+                filter: 'drop-shadow(0 6px 24px rgba(46,230,214,0.35))',
+              }}
             >
-              <defs>
-                <linearGradient id="neonTitleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#F8FAFC" />
-                  <stop offset="68%" stopColor="#E2E8F0" />
-                  <stop offset="100%" stopColor="#22D3EE" />
-                </linearGradient>
-                <linearGradient id="accentBarGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#F5B82E" />
-                  <stop offset="60%" stopColor="#22D3EE" />
-                  <stop offset="100%" stopColor="#FB7185" />
-                </linearGradient>
-              </defs>
-              <polygon points="6,10 132,10 124,16 0,16" fill="url(#accentBarGrad)" />
-              <text
-                x="4"
-                y="68"
-                fontFamily="'Barlow Condensed', sans-serif"
-                fontWeight="800"
-                fontStyle="italic"
-                fontSize="64"
-                letterSpacing="2"
-                fill="url(#neonTitleGrad)"
-                stroke="#060A14"
-                strokeWidth="5"
-                paintOrder="stroke"
+              DRIFT
+              <br />
+              <span
+                style={{
+                  background: 'linear-gradient(90deg, #FF2E88, #FF8A3D)',
+                  WebkitBackgroundClip: 'text',
+                  backgroundClip: 'text',
+                }}
               >
-                ASFALTO
-              </text>
-              <text
-                x="14"
-                y="110"
-                fontFamily="'Barlow Condensed', sans-serif"
-                fontWeight="800"
-                fontStyle="italic"
-                fontSize="46"
-                letterSpacing="5"
-                fill="#F5B82E"
-                stroke="#060A14"
-                strokeWidth="4.5"
-                paintOrder="stroke"
-              >
-                NEÓN
-              </text>
-              <rect x="132" y="92" width="176" height="4" rx="2" fill="#22D3EE" />
-            </svg>
+                CONTROL
+              </span>
+            </h1>
+            <p className="mt-4 text-slate-300/90 text-sm md:text-base leading-relaxed max-w-md">
+              Derrapes nocturnos por la ciudad. Escapa de las patrullas, gana a los rivales y tunea cinco deportivos.
+            </p>
           </div>
 
-          <p className="text-slate-300 text-sm md:text-base leading-relaxed mb-6 max-w-md">
-            Escapa de las patrullas en persecuciones urbanas, compite contra pilotos rivales o domina el derrape con cinco deportivos modificables.
-          </p>
-
-          {/* Current Loadout Summary */}
-          <div className="mb-7 py-3.5 px-4 rounded-xl bg-[#121A2D]/95 border border-white/10">
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-400 mb-1">
-              <span>Modo seleccionado</span>
-              <span aria-hidden="true">·</span>
-              <span className="text-slate-200 font-medium">{MODE_LABELS[selectedMode]}</span>
+          {/* Loadout card */}
+          <button
+            type="button"
+            onClick={onOpenGarage}
+            className="glass cut w-full mt-6 flex items-center gap-4 p-3 pr-4 text-left cursor-pointer group anim-in hover:border-[#2EE6D6]/50"
+            style={{ animationDelay: '140ms' }}
+          >
+            <div className="relative w-[92px] h-[52px] shrink-0 grid place-items-center rounded-lg bg-gradient-to-br from-[#2EE6D6]/20 to-transparent overflow-hidden">
+              <img
+                src={thumb}
+                alt=""
+                className="h-[86px] w-auto max-w-none rotate-90 drop-shadow-[0_6px_8px_rgba(0,0,0,0.6)]"
+                draggable={false}
+              />
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-base font-bold text-white">
-              <span className="inline-flex items-center gap-1.5">
-                <CarFront className="w-4 h-4 text-[#22D3EE]" />
-                {car.name}
-              </span>
-              <span className="text-slate-500" aria-hidden="true">·</span>
-              <span className="inline-flex items-center gap-1.5">
-                <MapPin className="w-4 h-4 text-[#F5B82E]" />
-                {track.name}
-              </span>
+            <div className="min-w-0 flex-1">
+              <div className="hud-label">{car.category}</div>
+              <div className="font-display text-xl font-bold text-white truncate">{car.name}</div>
+              <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px]">
+                <span className="px-2 py-0.5 rounded-full bg-[#FF2E88]/15 text-[#FF7AB5] font-semibold">{mode.title}</span>
+                <span className="px-2 py-0.5 rounded-full bg-white/8 text-slate-300">{track.name}</span>
+              </div>
             </div>
-          </div>
+            <ChevronRight className="w-5 h-5 text-slate-500 group-hover:text-[#2EE6D6] transition-colors" />
+          </button>
 
-          {/* Primary & Secondary Menu Actions */}
-          <div className="flex flex-col gap-3">
+          {/* Actions */}
+          <div className="mt-4 flex flex-col gap-3 anim-in" style={{ animationDelay: '220ms' }}>
             <button
               type="button"
               onClick={onStartRace}
-              className="w-full flex items-center justify-center gap-3 px-6 py-4 rounded-xl bg-[#F5B82E] hover:bg-[#FACC15] active:scale-[0.99] text-[#0A0F1C] font-display text-2xl font-extrabold tracking-wide transition-transform duration-150 cursor-pointer shadow-lg shadow-[#F5B82E]/20 min-h-[54px]"
+              className="btn-primary cut w-full flex items-center justify-between px-6 py-4 font-display text-2xl font-bold italic tracking-wider cursor-pointer active:scale-[0.99] transition-transform min-h-[60px]"
             >
-              <Play className="w-6 h-6 fill-current" />
-              <span className="whitespace-nowrap">CORRER AHORA</span>
+              <span className="flex items-center gap-3">
+                <Play className="w-6 h-6 fill-current" />
+                CORRER
+              </span>
+              <span className="font-jp not-italic text-sm font-bold tracking-[0.3em] opacity-80">スタート</span>
             </button>
 
             <div className="grid grid-cols-3 gap-2.5">
-              <button
-                type="button"
-                onClick={onOpenGarage}
-                className="flex items-center justify-center gap-2 px-3 py-3.5 rounded-xl bg-[#151E33] hover:bg-[#1C2842] active:scale-[0.99] border border-white/12 text-white font-semibold text-xs sm:text-sm transition-colors duration-150 cursor-pointer min-h-[48px]"
-              >
-                <Wrench className="w-4 h-4 text-[#22D3EE] shrink-0" />
-                <span className="whitespace-nowrap">Garaje</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onOpenTracks}
-                className="flex items-center justify-center gap-2 px-3 py-3.5 rounded-xl bg-[#151E33] hover:bg-[#1C2842] active:scale-[0.99] border border-white/12 text-white font-semibold text-xs sm:text-sm transition-colors duration-150 cursor-pointer min-h-[48px]"
-              >
-                <MapPin className="w-4 h-4 text-[#F5B82E] shrink-0" />
-                <span className="whitespace-nowrap">Pistas y Modos</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onOpenRanking}
-                className="flex items-center justify-center gap-2 px-3 py-3.5 rounded-xl bg-[#151E33] hover:bg-[#1C2842] active:scale-[0.99] border border-white/12 text-white font-semibold text-xs sm:text-sm transition-colors duration-150 cursor-pointer min-h-[48px]"
-              >
-                <Trophy className="w-4 h-4 text-[#FB7185] shrink-0" />
-                <span className="whitespace-nowrap">Ranking</span>
-              </button>
+              {secondary.map(({ label, jp, icon: Icon, color, onClick }) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={onClick}
+                  className="btn-ghost cut-sm flex flex-col items-start gap-1.5 px-3 py-3 text-white cursor-pointer active:scale-[0.98] min-h-[72px]"
+                >
+                  <Icon className="w-4 h-4" style={{ color }} />
+                  <span className="font-display text-sm font-semibold leading-tight">{label}</span>
+                  <span className="font-jp text-[10px] tracking-widest text-slate-500">{jp}</span>
+                </button>
+              ))}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Single flat control-hint line */}
-      <div className="relative z-10 px-6 pb-5 md:px-12 md:pb-7 text-xs text-slate-400">
-        <span>A/D o ←/→ Girar y Derrapar</span>
-        <span className="mx-2" aria-hidden="true">·</span>
-        <span>Espacio Turbo</span>
-        <span className="mx-2" aria-hidden="true">·</span>
-        <span>Esc Pausa</span>
+      {/* Control hints */}
+      <div className="relative z-10 flex flex-wrap items-center gap-x-5 gap-y-2 px-5 pb-5 md:px-12 md:pb-7 text-xs text-slate-400 anim-in" style={{ animationDelay: '300ms' }}>
+        <span className="flex items-center gap-1.5"><Keycap>A</Keycap><Keycap>D</Keycap> Girar y derrapar</span>
+        <span className="flex items-center gap-1.5"><Keycap>Espacio</Keycap> Turbo</span>
+        <span className="flex items-center gap-1.5"><Keycap>Esc</Keycap> Pausa</span>
+        <span className="flex items-center gap-1.5"><Keycap>Enter</Keycap> Correr</span>
       </div>
     </div>
   );
