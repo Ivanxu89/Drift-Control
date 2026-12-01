@@ -1,5 +1,5 @@
 import { getCarEntry } from './catalog';
-import { getTintedCarSprite, SPRITE_HAS_WING } from './carSprites';
+import { getNpcSprite, getTexture, getTintedCarSprite, NpcSpriteId, SPRITE_HAS_WING } from './carSprites';
 import {
   Building25D,
   CarBodyId,
@@ -87,14 +87,55 @@ export interface RenderState {
 
 // Cached procedural canvas patterns keyed by theme color
 const patternCache = new Map<string, CanvasPattern | null>();
+/** World units covered by one repeat of a texture pattern (1 = canvas pixels). */
+const patternWorldScale = new WeakMap<CanvasPattern, number>();
+
+/** Magnific texture blended over the track theme colour, cached as a repeating pattern. */
+function cacheTexturePattern(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  tex: HTMLImageElement,
+  base: string,
+  worldSize: number,
+  strength: number
+): CanvasPattern | null {
+  const size = tex.naturalWidth;
+  const off = document.createElement('canvas');
+  off.width = size;
+  off.height = size;
+  const octx = off.getContext('2d');
+  if (!octx) return null;
+  octx.fillStyle = base;
+  octx.fillRect(0, 0, size, size);
+  octx.globalCompositeOperation = 'overlay';
+  octx.globalAlpha = strength;
+  octx.drawImage(tex, 0, 0);
+  // Lift fine grain so dark themes still show the aggregate
+  octx.globalCompositeOperation = 'screen';
+  octx.globalAlpha = 0.3 * strength;
+  octx.drawImage(tex, 0, 0);
+  octx.globalCompositeOperation = 'source-over';
+  octx.globalAlpha = 1;
+  const pat = ctx.createPattern(off, 'repeat');
+  if (pat) patternWorldScale.set(pat, worldSize / size);
+  patternCache.set(key, pat);
+  return pat;
+}
+
+function worldPatternMatrix(mat: DOMMatrix, pat: CanvasPattern): DOMMatrix {
+  const k = patternWorldScale.get(pat);
+  return k ? mat.scale(k, k) : mat;
+}
 
 function getSidewalkPattern(
   ctx: CanvasRenderingContext2D,
   base: string,
   seam: string
 ): CanvasPattern | null {
-  const key = `sw:${base}:${seam}`;
+  const tex = getTexture('sidewalk');
+  const key = `sw:${base}:${seam}:${tex ? 'tex' : 'proc'}`;
   if (patternCache.has(key)) return patternCache.get(key) ?? null;
+  if (tex) return cacheTexturePattern(ctx, key, tex, base, 200, 0.9);
 
   const off = document.createElement('canvas');
   off.width = 64;
@@ -142,8 +183,10 @@ function getSidewalkPattern(
 }
 
 function getAsphaltPattern(ctx: CanvasRenderingContext2D, base: string): CanvasPattern | null {
-  const key = `asp:${base}`;
+  const tex = getTexture('asphalt');
+  const key = `asp:${base}:${tex ? 'tex' : 'proc'}`;
   if (patternCache.has(key)) return patternCache.get(key) ?? null;
+  if (tex) return cacheTexturePattern(ctx, key, tex, base, 170, 1);
 
   const off = document.createElement('canvas');
   off.width = 64;
@@ -191,6 +234,79 @@ function shadeHex(hex: string, factor: number): string {
   const g = Math.min(255, Math.max(0, Math.round(parseInt(clean.slice(2, 4), 16) * factor)));
   const b = Math.min(255, Math.max(0, Math.round(parseInt(clean.slice(4, 6), 16) * factor)));
   return `rgb(${r},${g},${b})`;
+}
+
+/** World length (in game units) each NPC sprite is drawn at; matches engine hitboxes. */
+const NPC_SPRITE_LENGTH: Record<NpcSpriteId, number> = {
+  police: 44,
+  sedan: 41,
+  van: 39,
+  truck: 70,
+  bus: 80,
+};
+
+function drawNpcSprite(
+  ctx: CanvasRenderingContext2D,
+  sprite: HTMLCanvasElement | HTMLImageElement,
+  opts: {
+    x: number;
+    y: number;
+    yaw: number;
+    scale: number;
+    length: number;
+    isPolice?: boolean;
+    alerted?: boolean;
+    sirenTime?: number;
+    headlights?: boolean;
+  }
+) {
+  const sw = sprite instanceof HTMLImageElement ? sprite.naturalWidth : sprite.width;
+  const sh = sprite instanceof HTMLImageElement ? sprite.naturalHeight : sprite.height;
+  const l = opts.length;
+  const w = l * (sw / sh);
+
+  ctx.save();
+  ctx.translate(opts.x, opts.y);
+  ctx.scale(opts.scale, opts.scale);
+  ctx.rotate(opts.yaw);
+
+  // Headlight cones
+  if (opts.headlights !== false) {
+    const beam = ctx.createLinearGradient(0, -l / 2, 0, -l / 2 - 90);
+    beam.addColorStop(0, 'rgba(255, 246, 204, 0.22)');
+    beam.addColorStop(1, 'rgba(255, 246, 204, 0)');
+    ctx.fillStyle = beam;
+    [-w * 0.3, w * 0.3].forEach((hx) => {
+      ctx.beginPath();
+      ctx.moveTo(hx - 2.5, -l / 2);
+      ctx.lineTo(hx - 20, -l / 2 - 90);
+      ctx.lineTo(hx + 20, -l / 2 - 90);
+      ctx.lineTo(hx + 2.5, -l / 2);
+      ctx.closePath();
+      ctx.fill();
+    });
+  }
+
+  // Soft contact shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+  roundRectPath(ctx, -w / 2 + 2.5, -l / 2 + 3.5, w, l, Math.min(w, l) * 0.22);
+  ctx.fill();
+
+  ctx.drawImage(sprite, -w / 2, -l / 2, w, l);
+
+  // Tail lights
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = opts.headlights === false ? 0.35 : 1;
+  ctx.fillStyle = 'rgba(255, 40, 70, 0.6)';
+  ctx.fillRect(-w * 0.42, l / 2 - 2, w * 0.16, 1.2);
+  ctx.fillRect(w * 0.26, l / 2 - 2, w * 0.16, 1.2);
+  ctx.restore();
+
+  if (opts.isPolice) {
+    drawPoliceLightbar(ctx, w * 0.55, l * 0.1, opts.alerted, opts.sirenTime);
+  }
+  ctx.restore();
 }
 
 function drawPoliceLightbar(
@@ -998,7 +1114,7 @@ export function renderWorld25D(
       .translate(width / 2 + state.shakeX, height * 0.56 + state.shakeY)
       .scale(scale, scale)
       .translate(-state.camX, -state.camY);
-    swPattern.setTransform(mat);
+    swPattern.setTransform(worldPatternMatrix(mat, swPattern));
     ctx.fillStyle = swPattern;
   } else {
     ctx.fillStyle = track.theme.sidewalk;
@@ -1014,7 +1130,7 @@ export function renderWorld25D(
       .translate(width / 2 + state.shakeX, height * 0.56 + state.shakeY)
       .scale(scale, scale)
       .translate(-state.camX, -state.camY);
-    aspPattern.setTransform(mat);
+    aspPattern.setTransform(worldPatternMatrix(mat, aspPattern));
   }
 
   if (isFreeRoam) {
@@ -1284,20 +1400,37 @@ export function renderWorld25D(
   }
 
   // 5. Warm Streetlamp & Neon Light Pools on Sidewalks/Asphalt
+  // Night grade on the ground so lamp pools and neon reflections pop
+  ctx.fillStyle = 'rgba(12, 8, 32, 0.22)';
+  ctx.fillRect(0, 0, width, height);
+
   const activeLamps = isFreeRoam ? grid.lamps : track.lamps;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
   for (const lamp of activeLamps) {
     const lx = toX(lamp.x);
     const ly = toY(lamp.y);
     if (lx < -150 || lx > width + 150 || ly < -150 || ly > height + 150) continue;
-    const rad = 85 * scale;
+    const rad = 90 * scale;
     const grad = ctx.createRadialGradient(lx, ly, 2, lx, ly, rad);
-    grad.addColorStop(0, lamp.color + '38');
+    grad.addColorStop(0, lamp.color + '40');
+    grad.addColorStop(0.45, lamp.color + '18');
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.arc(lx, ly, rad, 0, Math.PI * 2);
     ctx.fill();
+
+    // Wet-asphalt reflection streak stretched toward the camera
+    const streak = ctx.createLinearGradient(lx, ly, lx, ly + 110 * scale);
+    streak.addColorStop(0, lamp.color + '16');
+    streak.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = streak;
+    ctx.beginPath();
+    ctx.ellipse(lx, ly + 40 * scale, 12 * scale, 48 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
   }
+  ctx.restore();
 
   // 6. Tire Skidmarks
   for (const sk of state.skids) {
@@ -1316,6 +1449,19 @@ export function renderWorld25D(
     const px = toX(pc.x);
     const py = toY(pc.y);
     if (px < -80 || px > width + 80 || py < -80 || py > height + 80) continue;
+    const parkedId: NpcSpriteId = pc.carId === 'sombra' || pc.carId === 'kitsune' ? 'van' : 'sedan';
+    const parkedSprite = getNpcSprite(parkedId, pc.color);
+    if (parkedSprite) {
+      drawNpcSprite(ctx, parkedSprite, {
+        x: px,
+        y: py,
+        yaw: pc.angle,
+        scale: scale * 0.92,
+        length: NPC_SPRITE_LENGTH[parkedId],
+        headlights: false,
+      });
+      continue;
+    }
     drawCar25D(ctx, {
       x: px,
       y: py,
@@ -1423,7 +1569,32 @@ export function renderWorld25D(
       ctx.restore();
     }
 
-    if (npc.vehicleKind === 'truck') {
+    const npcSpriteId: NpcSpriteId | null =
+      npc.kind === 'police'
+        ? 'police'
+        : npc.vehicleKind === 'truck'
+        ? 'truck'
+        : npc.vehicleKind === 'bus'
+        ? 'bus'
+        : npc.kind === 'traffic'
+        ? npc.carId === 'sombra' || npc.carId === 'kitsune'
+          ? 'van'
+          : 'sedan'
+        : null;
+    const npcSprite = npcSpriteId ? getNpcSprite(npcSpriteId, npc.custom.paintColor) : null;
+
+    if (npcSprite && npcSpriteId) {
+      drawNpcSprite(ctx, npcSprite, {
+        x: nx,
+        y: ny,
+        yaw: npc.yaw,
+        scale,
+        length: NPC_SPRITE_LENGTH[npcSpriteId],
+        isPolice: npc.kind === 'police',
+        alerted: npc.alerted,
+        sirenTime: state.time,
+      });
+    } else if (npc.vehicleKind === 'truck') {
       drawTruck25D(ctx, {
         x: nx,
         y: ny,
@@ -1793,17 +1964,49 @@ function drawBuilding25D(
   ctx.fillRect(rx0, ry0, b.w * scale, b.d * scale);
   ctx.strokeRect(rx0, ry0, b.w * scale, b.d * scale);
 
+  const rw = b.w * scale;
+  const rd = b.d * scale;
+  const roofTex = getTexture((['roof1', 'roof2', 'roof3', 'roof4'] as const)[Math.abs(Math.floor(b.seed * 997)) % 4]);
+  if (roofTex) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(rx0, ry0, rw, rd);
+    ctx.clip();
+    // Keep the texture's proportions: tile it across long roofs instead of stretching
+    const tile = Math.max(rw, rd) > Math.min(rw, rd) * 1.6 ? Math.min(rw, rd) : Math.max(rw, rd);
+    for (let ty = ry0; ty < ry0 + rd; ty += tile) {
+      for (let tx = rx0; tx < rx0 + rw; tx += tile) {
+        ctx.drawImage(roofTex, tx, ty, tile, tile);
+      }
+    }
+    ctx.globalCompositeOperation = 'soft-light';
+    ctx.fillStyle = pal.roof;
+    ctx.fillRect(rx0, ry0, rw, rd);
+    ctx.globalCompositeOperation = 'source-over';
+    // Sky light falloff so tall roofs read as closer to the camera
+    const sheen = ctx.createLinearGradient(rx0, ry0, rx0 + rw, ry0 + rd);
+    sheen.addColorStop(0, 'rgba(255,255,255,0.08)');
+    sheen.addColorStop(1, 'rgba(0,0,0,0.25)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(rx0, ry0, rw, rd);
+    ctx.restore();
+    ctx.strokeStyle = '#0A0D14';
+    ctx.lineWidth = 1.8;
+    ctx.strokeRect(rx0, ry0, rw, rd);
+  }
+
   const inset = 6 * scale;
+  if (!roofTex) {
   ctx.fillStyle = shadeHex(pal.roof, 0.86);
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
   ctx.lineWidth = 1.1;
   ctx.fillRect(rx0 + inset, ry0 + inset, b.w * scale - inset * 2, b.d * scale - inset * 2);
   ctx.strokeRect(rx0 + inset, ry0 + inset, b.w * scale - inset * 2, b.d * scale - inset * 2);
 
+  }
+
   // Rooftop details
-  const rw = b.w * scale;
-  const rd = b.d * scale;
-  if (b.roofFeature === 'helipad' && rw > 55) {
+  if (b.roofFeature === 'helipad' && rw > 55 && !roofTex) {
     ctx.strokeStyle = pal.accent;
     ctx.lineWidth = 1.6;
     ctx.beginPath();
@@ -1814,7 +2017,7 @@ function drawBuilding25D(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('H', rx0 + rw / 2, ry0 + rd / 2);
-  } else if (b.roofFeature === 'ac' || b.roofFeature === 'vents') {
+  } else if ((b.roofFeature === 'ac' || b.roofFeature === 'vents') && !roofTex) {
     ctx.fillStyle = shadeHex(pal.roof, 1.35);
     ctx.strokeStyle = '#090D16';
     ctx.lineWidth = 1.2;
