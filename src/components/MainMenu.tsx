@@ -64,8 +64,13 @@ export function MainMenu({
     const id = window.setInterval(() => {
       const c = getTintedCarSprite(selectedCar, custom.paintColor, custom.vinyl, custom.vinylColor);
       if (c || ++tries > 40) {
-        if (c) setThumb(c.toDataURL());
         window.clearInterval(id);
+        // Opened from a local file the canvas is "tainted" and can't be exported: keep the plain sprite
+        try {
+          if (c) setThumb(c.toDataURL());
+        } catch {
+          /* ignore */
+        }
       }
     }, 50);
     return () => window.clearInterval(id);
