@@ -3,7 +3,9 @@ import { getTintedCarSprite } from '../game/carSprites';
 import { ChevronRight, Coins, MapPin, Music2, Play, Trophy, Volume2, VolumeX, Wrench } from 'lucide-react';
 import { getCarEntry } from '../game/catalog';
 import { getTrackById } from '../game/tracks';
-import { CarBodyId, CarCustomization, GameMode, TrackId } from '../game/types';
+import { CarBodyId, CarCustomization, FreeRoamDifficulty, GameMode, TrackId } from '../game/types';
+
+const DIFF_LABEL: Record<FreeRoamDifficulty, string> = { easy: 'Fácil', medium: 'Medio', hard: 'Difícil' };
 
 interface MainMenuProps {
   coins: number;
@@ -11,6 +13,7 @@ interface MainMenuProps {
   custom: CarCustomization;
   selectedTrack: TrackId;
   selectedMode: GameMode;
+  difficulty: FreeRoamDifficulty;
   muted: boolean;
   onStartRace: () => void;
   onOpenGarage: () => void;
@@ -42,6 +45,7 @@ export function MainMenu({
   custom,
   selectedTrack,
   selectedMode,
+  difficulty,
   muted,
   onStartRace,
   onOpenGarage,
@@ -200,7 +204,7 @@ export function MainMenu({
               <div className="hud-label">{car.category}</div>
               <div className="font-display text-xl font-bold text-white truncate">{car.name}</div>
               <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px]">
-                <span className="px-2 py-0.5 rounded-full bg-[#FF2E88]/15 text-[#FF7AB5] font-semibold">{mode.title}</span>
+                <span className="px-2 py-0.5 rounded-full bg-[#FF2E88]/15 text-[#FF7AB5] font-semibold">{mode.title}{selectedMode === 'freeroam' ? ` · ${DIFF_LABEL[difficulty]}` : ''}</span>
                 <span className="px-2 py-0.5 rounded-full bg-white/8 text-slate-300">{track.name}</span>
               </div>
             </div>

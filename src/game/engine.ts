@@ -5,6 +5,8 @@ import {
   CarBodyId,
   CarCustomization,
   CityBlockRect,
+  FREEROAM_POLICE_COUNT,
+  FreeRoamDifficulty,
   GameMode,
   HudSnapshot,
   MinimapNpcDot,
@@ -393,6 +395,7 @@ export class DriftEngine {
   private particles: Particle[] = [];
   private floats: FloatingText[] = [];
   private npcs: NpcEntity[] = [];
+  private difficulty: FreeRoamDifficulty = 'medium';
 
   constructor(
     track: TrackData,
@@ -400,8 +403,10 @@ export class DriftEngine {
     custom: CarCustomization,
     mode: GameMode,
     attractMode: boolean,
-    callbacks: EngineCallbacks
+    callbacks: EngineCallbacks,
+    difficulty: FreeRoamDifficulty = 'medium'
   ) {
+    this.difficulty = difficulty;
     this.track = track;
     this.carId = carId;
     this.custom = custom;
@@ -776,14 +781,16 @@ export class DriftEngine {
       );
     });
 
-    // 5 Patrolling Police Cruisers across different quadrants (start calm until LoS!)
+    // Patrolling Police Cruisers across different quadrants (start calm until LoS!)
+    // Count depends on difficulty: Fácil 2 · Medio 4 · Difícil 6
     const policeSpawns: Array<[number, number, number]> = [
       [4, 3, 3], // 1 intersection ahead East on central avenue so player can meet patrol early
       [2, 2, 1],
       [4, 5, 0],
       [1, 1, 2],
       [5, 1, 3],
-    ];
+      [2, 5, 1],
+    ].slice(0, FREEROAM_POLICE_COUNT[this.difficulty]) as Array<[number, number, number]>;
     policeSpawns.forEach(([gx, gy, dir], i) => {
       addGridNpc(
         `city-police-${i}`,
