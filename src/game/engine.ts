@@ -32,6 +32,10 @@ export interface InputState {
   right: boolean;
   turbo: boolean;
   brake: boolean;
+  /** Analog steering from the touch wheel (-1 left … 1 right). Overrides left/right when set. */
+  steerAxis?: number;
+  /** Touch pedals: 1 = gas pressed, 0 = released (coasts). Undefined = classic auto-throttle. */
+  throttle?: number;
 }
 
 interface NpcEntity {
@@ -1727,6 +1731,8 @@ export class DriftEngine {
 
     const targetSteer = this.attractMode
       ? this.getAttractSteer()
+      : input.steerAxis !== undefined
+      ? Math.max(-1, Math.min(1, input.steerAxis))
       : (input.right ? 1 : 0) - (input.left ? 1 : 0);
     this.steer += (targetSteer - this.steer) * Math.min(1, dt * 14);
 
@@ -1745,7 +1751,19 @@ export class DriftEngine {
     if (!this.attractMode && input.brake) targetSpd *= this.mode === 'freeroam' ? 0.35 : 0.62;
     if (this.turboActive) targetSpd *= this.turboPower;
 
-    this.speed += (targetSpd - this.speed) * Math.min(1, dt * this.accel);
+    // Touch pedals: releasing the gas coasts, braking without gas stops the car hard
+    let accelRate = this.accel;
+    if (!this.attractMode && input.throttle !== undefined && !this.turboActive) {
+      const gas = Math.max(0, Math.min(1, input.throttle));
+      if (gas <= 0.01) {
+        targetSpd = 0;
+        accelRate = input.brake ? this.accel * 1.5 : this.accel * 0.22;
+      } else {
+        targetSpd *= gas;
+      }
+    }
+
+    this.speed += (targetSpd - this.speed) * Math.min(1, dt * accelRate);
 
     if (Math.abs(this.angVel) > 0.01) {
       this.yaw = normalizeAngle(this.yaw + this.angVel * dt);

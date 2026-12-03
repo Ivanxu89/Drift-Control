@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { soundFX } from '../game/audio';
 import { DriftEngine, InputState } from '../game/engine';
+import { TouchInput } from '../game/touch';
 import { renderWorld25D } from '../game/renderer';
 import { CarBodyId, CarCustomization, FreeRoamDifficulty, GameMode, HudSnapshot, RaceResult, TrackData } from '../game/types';
 
@@ -14,6 +15,7 @@ interface GameCanvasProps {
   paused: boolean;
   sessionKey: number;
   externalTurboRef: React.MutableRefObject<boolean>;
+  touchInputRef?: React.MutableRefObject<TouchInput>;
   finishFreeRoamRef?: React.MutableRefObject<(() => void) | null>;
   onHudUpdate: (hud: HudSnapshot) => void;
   onFinish: (result: RaceResult) => void;
@@ -30,6 +32,7 @@ export function GameCanvas({
   paused,
   sessionKey,
   externalTurboRef,
+  touchInputRef,
   finishFreeRoamRef,
   onHudUpdate,
   onFinish,
@@ -116,7 +119,7 @@ export function GameCanvas({
     };
 
     const onPointerDown = (e: PointerEvent) => {
-      if (attractMode) return;
+      if (attractMode || touchInputRef?.current.active) return;
       soundFX.unlock();
       activePointers.set(e.pointerId, e.clientX);
       try {
@@ -190,6 +193,13 @@ export function GameCanvas({
               externalTurboRef.current,
             brake: heldKeys.has('KeyS') || heldKeys.has('ArrowDown'),
           };
+          const touch = touchInputRef?.current;
+          if (touch?.active) {
+            const keySteer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+            input.steerAxis = touch.steer !== 0 ? touch.steer : keySteer;
+            input.throttle = touch.gas || heldKeys.has('KeyW') || heldKeys.has('ArrowUp') ? 1 : 0;
+            input.brake = input.brake || touch.brake;
+          }
           engine.update(rawDt, input);
         }
 
@@ -213,7 +223,7 @@ export function GameCanvas({
       canvas.removeEventListener('pointerup', onPointerUp);
       canvas.removeEventListener('pointercancel', onPointerUp);
     };
-  }, [attractMode, track, externalTurboRef]);
+  }, [attractMode, track, externalTurboRef, touchInputRef]);
 
   return (
     <div ref={containerRef} className="absolute inset-0 w-full h-full overflow-hidden">

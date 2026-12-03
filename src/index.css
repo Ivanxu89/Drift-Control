@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant short (@media (max-height: 520px));
 
 @layer base {
   :root {
@@ -147,3 +148,14 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Mobile: rotate-to-landscape hint */
+@keyframes rotate-hint {
+  0%, 20% { transform: rotate(0deg); }
+  45%, 75% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+.rotate-hint { animation: rotate-hint 2.4s ease-in-out infinite; }
+
+/* Touch devices: no tap highlight / text selection / pull-to-refresh */
+html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
