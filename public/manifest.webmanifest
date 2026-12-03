@@ -1,0 +1,9 @@
+{
+  "name": "Drift Control",
+  "short_name": "Drift Control",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#06050B",
+  "theme_color": "#06050B"
+}

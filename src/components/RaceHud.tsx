@@ -1,6 +1,9 @@
 import { ReactNode } from 'react';
 import { Coins, Pause, Shield, Siren, Volume2, VolumeX, Zap } from 'lucide-react';
 import { HudSnapshot, TrackData } from '../game/types';
+import { MutableRefObject } from 'react';
+import { TouchInput } from '../game/touch';
+import { TouchPedals, TouchSteering } from './TouchControls';
 
 interface RaceHudProps {
   track: TrackData;
@@ -9,6 +12,8 @@ interface RaceHudProps {
   onPause: () => void;
   onToggleMute: () => void;
   onTurboPress: (pressed: boolean) => void;
+  /** When set, the HUD shows the mobile steering wheel and pedals */
+  touchInputRef?: MutableRefObject<TouchInput>;
 }
 
 function formatClock(ms: number): string {
@@ -99,7 +104,7 @@ function Speedometer({ speed, turbo, turboActive }: { speed: number; turbo: numb
   );
 }
 
-export function RaceHud({ track, hud, muted, onPause, onToggleMute, onTurboPress }: RaceHudProps) {
+export function RaceHud({ track, hud, muted, onPause, onToggleMute, onTurboPress, touchInputRef }: RaceHudProps) {
   const b = track.bounds;
   const bw = Math.max(1, b.maxX - b.minX);
   const bh = Math.max(1, b.maxY - b.minY);
@@ -117,7 +122,18 @@ export function RaceHud({ track, hud, muted, onPause, onToggleMute, onTurboPress
   const showCombo = hud.phase === 'active' && hud.isDrifting && hud.driftCombo > 0;
 
   return (
-    <div className="absolute inset-0 z-10 flex flex-col justify-between p-3 md:p-5 pointer-events-none">
+    <div
+      className={`absolute inset-0 z-10 flex flex-col justify-between pointer-events-none ${touchInputRef ? 'p-2' : 'p-3 md:p-5'}`}
+      style={
+        touchInputRef
+          ? {
+              paddingLeft: 'max(10px, env(safe-area-inset-left))',
+              paddingRight: 'max(10px, env(safe-area-inset-right))',
+              paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
+            }
+          : undefined
+      }
+    >
       {/* Top bar */}
       <div className="flex items-start justify-between gap-3">
         <div className="glass cut flex items-center gap-4 pl-4 pr-5 py-2.5 text-white">
@@ -231,10 +247,10 @@ export function RaceHud({ track, hud, muted, onPause, onToggleMute, onTurboPress
       {/* Center: countdown / banner / drift combo / arrest bars */}
       <div className="flex flex-col items-center justify-center gap-3">
         {hud.phase === 'countdown' && (
-          <div key={hud.countdownVal} className="relative grid place-items-center w-44 h-44">
+          <div key={hud.countdownVal} className="relative grid place-items-center w-44 h-44 short:w-32 short:h-32">
             <div className="countdown-ring absolute inset-0 rounded-full border-4 border-[#FF2E88]" />
             <div className="absolute inset-4 rounded-full border border-white/15 glass" />
-            <div className="relative font-display text-8xl font-bold italic text-white glow-sakura tabular-nums anim-in">
+            <div className="relative font-display text-8xl short:text-6xl font-bold italic text-white glow-sakura tabular-nums anim-in">
               {hud.countdownVal}
             </div>
           </div>
@@ -282,7 +298,7 @@ export function RaceHud({ track, hud, muted, onPause, onToggleMute, onTurboPress
         )}
       </div>
 
-      {/* Bottom: minimap + speedometer + turbo */}
+      {!touchInputRef && (
       <div className="flex items-end justify-between gap-3">
         <div className="hidden sm:block glass cut p-2.5">
           <div className="hud-label mb-1 px-0.5">Mapa</div>
@@ -362,6 +378,25 @@ export function RaceHud({ track, hud, muted, onPause, onToggleMute, onTurboPress
           </button>
         </div>
       </div>
+      )}
+      {touchInputRef && <div aria-hidden="true" className="h-[34vh] shrink-0" />}
+      {/* Mobile controls: steering wheel · speedometer · pedals, pinned to the bottom corners */}
+      {touchInputRef && (
+        <div
+          className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2"
+          style={{
+            paddingLeft: 'max(12px, env(safe-area-inset-left))',
+            paddingRight: 'max(12px, env(safe-area-inset-right))',
+            paddingBottom: 'max(10px, env(safe-area-inset-bottom))',
+          }}
+        >
+          <TouchSteering inputRef={touchInputRef} />
+          <div className="glass rounded-full p-1 origin-bottom scale-[0.62] -mb-6">
+            <Speedometer speed={hud.speedKmh} turbo={hud.turbo} turboActive={hud.turboActive} />
+          </div>
+          <TouchPedals inputRef={touchInputRef} turbo={hud.turbo} turboActive={hud.turboActive} onTurboPress={onTurboPress} />
+        </div>
+      )}
     </div>
   );
 }

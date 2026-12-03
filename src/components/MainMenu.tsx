@@ -118,7 +118,7 @@ export function MainMenu({
       </div>
 
       {/* Top bar */}
-      <div className="relative z-10 flex items-center justify-between gap-3 px-5 pt-5 md:px-10 md:pt-7 pointer-events-auto anim-in">
+      <div className="relative z-10 flex items-center justify-between gap-3 px-5 pt-5 md:px-10 md:pt-7 short:pt-2 short:px-4 pointer-events-auto anim-in">
         <div className="glass cut-sm flex items-center gap-2.5 pl-3 pr-4 py-2">
           <span className="grid place-items-center w-7 h-7 rounded-full bg-[#FFC83D]/15">
             <Coins className="w-4 h-4 text-[#FFC83D]" />
@@ -156,15 +156,15 @@ export function MainMenu({
       </div>
 
       {/* Left lockup */}
-      <div className="relative z-10 flex-1 flex items-center px-5 md:px-12 lg:px-16">
-        <div className="w-full max-w-[500px] pointer-events-auto">
+      <div className="relative z-10 flex-1 flex items-center px-5 md:px-12 lg:px-16 short:px-6 short:items-start short:pt-1">
+        <div className="w-full max-w-[500px] short:max-w-[400px] pointer-events-auto">
           <div className="anim-in" style={{ animationDelay: '60ms' }}>
-            <div className="flex items-center gap-3 mb-2">
+            <div className="flex items-center gap-3 mb-2 short:hidden">
               <span className="h-[3px] w-10 bg-gradient-to-r from-[#FF2E88] to-[#2EE6D6]" />
               <span className="font-jp text-sm font-bold tracking-[0.35em] text-[#FF2E88]">ドリフト・コントロール</span>
             </div>
             <h1
-              className="font-display italic font-bold leading-[0.86] text-[64px] sm:text-[84px] tracking-tight"
+              className="font-display italic font-bold leading-[0.86] text-[64px] sm:text-[84px] short:text-[40px] tracking-tight"
               style={{
                 background: 'linear-gradient(180deg, #FFFFFF 0%, #D9FBF7 55%, #2EE6D6 100%)',
                 WebkitBackgroundClip: 'text',
@@ -185,7 +185,7 @@ export function MainMenu({
                 CONTROL
               </span>
             </h1>
-            <p className="mt-4 text-slate-300/90 text-sm md:text-base leading-relaxed max-w-md">
+            <p className="short:hidden mt-4 text-slate-300/90 text-sm md:text-base leading-relaxed max-w-md">
               Derrapes nocturnos por la ciudad. Escapa de las patrullas, gana a los rivales y tunea cinco deportivos.
             </p>
           </div>
@@ -194,10 +194,10 @@ export function MainMenu({
           <button
             type="button"
             onClick={onOpenGarage}
-            className="glass cut w-full mt-6 flex items-center gap-4 p-3 pr-4 text-left cursor-pointer group anim-in hover:border-[#2EE6D6]/50"
+            className="glass cut w-full mt-6 short:mt-2.5 flex items-center gap-4 p-3 pr-4 short:py-1.5 text-left cursor-pointer group anim-in hover:border-[#2EE6D6]/50"
             style={{ animationDelay: '140ms' }}
           >
-            <div className="relative w-[92px] h-[52px] shrink-0 grid place-items-center rounded-lg bg-gradient-to-br from-[#2EE6D6]/20 to-transparent overflow-hidden">
+            <div className="relative w-[92px] h-[52px] short:h-[44px] shrink-0 grid place-items-center rounded-lg bg-gradient-to-br from-[#2EE6D6]/20 to-transparent overflow-hidden">
               <img
                 src={thumb}
                 alt=""
@@ -217,11 +217,11 @@ export function MainMenu({
           </button>
 
           {/* Actions */}
-          <div className="mt-4 flex flex-col gap-3 anim-in" style={{ animationDelay: '220ms' }}>
+          <div className="mt-4 short:mt-2.5 flex flex-col gap-3 short:gap-2 anim-in" style={{ animationDelay: '220ms' }}>
             <button
               type="button"
               onClick={onStartRace}
-              className="btn-primary cut w-full flex items-center justify-between px-6 py-4 font-display text-2xl font-bold italic tracking-wider cursor-pointer active:scale-[0.99] transition-transform min-h-[60px]"
+              className="btn-primary cut w-full flex items-center justify-between px-6 py-4 short:py-2 font-display text-2xl short:text-xl font-bold italic tracking-wider cursor-pointer active:scale-[0.99] transition-transform min-h-[60px] short:min-h-[46px]"
             >
               <span className="flex items-center gap-3">
                 <Play className="w-6 h-6 fill-current" />
@@ -236,11 +236,11 @@ export function MainMenu({
                   key={label}
                   type="button"
                   onClick={onClick}
-                  className="btn-ghost cut-sm flex flex-col items-start gap-1.5 px-3 py-3 text-white cursor-pointer active:scale-[0.98] min-h-[72px]"
+                  className="btn-ghost cut-sm flex flex-col short:flex-row short:items-center short:justify-center items-start gap-1.5 px-3 py-3 short:py-2 text-white cursor-pointer active:scale-[0.98] min-h-[72px] short:min-h-[42px]"
                 >
                   <Icon className="w-4 h-4" style={{ color }} />
-                  <span className="font-display text-sm font-semibold leading-tight">{label}</span>
-                  <span className="font-jp text-[10px] tracking-widest text-slate-500">{jp}</span>
+                  <span className="font-display text-sm short:text-xs font-semibold leading-tight short:whitespace-nowrap">{label}</span>
+                  <span className="short:hidden font-jp text-[10px] tracking-widest text-slate-500">{jp}</span>
                 </button>
               ))}
             </div>
@@ -249,7 +249,7 @@ export function MainMenu({
       </div>
 
       {/* Control hints */}
-      <div className="relative z-10 flex flex-wrap items-center gap-x-5 gap-y-2 px-5 pb-5 md:px-12 md:pb-7 text-xs text-slate-400 anim-in" style={{ animationDelay: '300ms' }}>
+      <div className="relative z-10 flex flex-wrap items-center gap-x-5 gap-y-2 px-5 pb-5 md:px-12 md:pb-7 text-xs text-slate-400 anim-in [@media(pointer:coarse)]:hidden short:hidden" style={{ animationDelay: '300ms' }}>
         <span className="flex items-center gap-1.5"><Keycap>A</Keycap><Keycap>D</Keycap> Girar y derrapar</span>
         <span className="flex items-center gap-1.5"><Keycap>Espacio</Keycap> Turbo</span>
         <span className="flex items-center gap-1.5"><Keycap>Esc</Keycap> Pausa</span>

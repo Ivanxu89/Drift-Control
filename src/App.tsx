@@ -5,6 +5,8 @@ import { MainMenu } from './components/MainMenu';
 import { PauseModal, ResultsModal } from './components/PauseAndResultsModal';
 import { RaceHud } from './components/RaceHud';
 import { RankingModal } from './components/RankingModal';
+import { RotateDeviceOverlay } from './components/RotateDeviceOverlay';
+import { createTouchInput, detectTouchDevice, enterMobileFullscreen, TouchInput } from './game/touch';
 import { TrackSelectModal } from './components/TrackSelectModal';
 import { music, soundFX } from './game/audio';
 import { loadSaveState, persistSaveState } from './game/storage';
@@ -71,6 +73,11 @@ export default function App() {
   const [hud, setHud] = useState<HudSnapshot>(DEFAULT_HUD);
   const [lastResult, setLastResult] = useState<RaceResult | null>(null);
   const externalTurboRef = useRef(false);
+  const [isTouch] = useState(detectTouchDevice);
+  const touchInputRef = useRef<TouchInput>(createTouchInput());
+  const handleTurboPress = useCallback((pressed: boolean) => {
+    externalTurboRef.current = pressed;
+  }, []);
   const finishFreeRoamRef = useRef<(() => void) | null>(null);
 
   const updateSave = useCallback((updater: (prev: SaveState) => SaveState) => {
@@ -93,6 +100,7 @@ export default function App() {
   }, [updateSave]);
 
   const startRace = useCallback(() => {
+    if (isTouch) void enterMobileFullscreen();
     soundFX.unlock();
     soundFX.click();
     externalTurboRef.current = false;
@@ -100,7 +108,7 @@ export default function App() {
     setLastResult(null);
     setSessionKey((k) => k + 1);
     setScreen('PLAYING');
-  }, []);
+  }, [isTouch]);
 
   const handleFinish = useCallback(
     (rawResult: RaceResult) => {
@@ -321,7 +329,7 @@ export default function App() {
   const activeCustom = save.customizations[save.selectedCar];
 
   return (
-    <main className="relative w-screen h-screen overflow-hidden bg-[#06050B]">
+    <main className="relative w-screen h-[100dvh] overflow-hidden bg-[#06050B]">
       {/* Isolated 60fps 2.5D Game World Canvas */}
       <GameCanvas
         track={activeTrack}
@@ -333,6 +341,7 @@ export default function App() {
         paused={screen === 'PAUSED' || screen === 'RESULTS' || overlayModal !== 'none'}
         sessionKey={sessionKey}
         externalTurboRef={externalTurboRef}
+        touchInputRef={isTouch ? touchInputRef : undefined}
         finishFreeRoamRef={finishFreeRoamRef}
         onHudUpdate={setHud}
         onFinish={handleFinish}
@@ -377,9 +386,8 @@ export default function App() {
             setScreen('PAUSED');
           }}
           onToggleMute={toggleMute}
-          onTurboPress={(pressed) => {
-            externalTurboRef.current = pressed;
-          }}
+          onTurboPress={handleTurboPress}
+          touchInputRef={isTouch ? touchInputRef : undefined}
         />
       )}
 
@@ -472,6 +480,7 @@ export default function App() {
           }}
         />
       )}
+      {isTouch && <RotateDeviceOverlay />}
     </main>
   );
 }
