@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getTintedCarSprite } from '../game/carSprites';
 import { ChevronRight, Coins, MapPin, Music2, Play, Trophy, Volume2, VolumeX, Wrench } from 'lucide-react';
 import { getCarEntry } from '../game/catalog';
@@ -87,6 +87,30 @@ export function MainMenu({
     return () => window.removeEventListener('keydown', onKey);
   }, [onStartRace]);
 
+  // Shrink the lockup so it always fits the visible height (phones in landscape, embedded viewers…)
+  const areaRef = useRef<HTMLDivElement | null>(null);
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const [fit, setFit] = useState(1);
+  useLayoutEffect(() => {
+    const area = areaRef.current;
+    const box = boxRef.current;
+    if (!area || !box) return;
+    const measure = () => {
+      const avail = area.clientHeight - 28;
+      const need = box.offsetHeight;
+      setFit(need > 0 && avail > 0 ? Math.max(0.5, Math.min(1, avail / need)) : 1);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(area);
+    ro.observe(box);
+    window.addEventListener('orientationchange', measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('orientationchange', measure);
+    };
+  }, []);
+
   const secondary = [
     { label: 'Garaje', jp: 'ガレージ', icon: Wrench, color: '#2EE6D6', onClick: onOpenGarage },
     { label: 'Pistas y modos', jp: 'コース', icon: MapPin, color: '#FFC83D', onClick: onOpenTracks },
@@ -156,8 +180,12 @@ export function MainMenu({
       </div>
 
       {/* Left lockup */}
-      <div className="relative z-10 flex-1 flex items-center px-5 md:px-12 lg:px-16 short:px-6 short:items-start short:pt-1">
-        <div className="w-full max-w-[500px] short:max-w-[400px] pointer-events-auto">
+      <div ref={areaRef} className="relative z-10 flex-1 min-h-0 flex items-center pb-2 px-5 md:px-12 lg:px-16 short:px-6">
+        <div
+          ref={boxRef}
+          className="w-full max-w-[500px] short:max-w-[400px] shrink-0 pointer-events-auto"
+          style={fit < 1 ? { transform: `scale(${fit})`, transformOrigin: 'left center' } : undefined}
+        >
           <div className="anim-in" style={{ animationDelay: '60ms' }}>
             <div className="flex items-center gap-3 mb-2 short:hidden">
               <span className="h-[3px] w-10 bg-gradient-to-r from-[#FF2E88] to-[#2EE6D6]" />

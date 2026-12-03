@@ -19,8 +19,8 @@ export function PauseModal({
   onMainMenu,
 }: PauseModalProps) {
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0B0711]/85 backdrop-blur-sm p-4">
-      <div className="w-full max-w-sm rounded-2xl glass p-6 text-center shadow-2xl">
+    <div className="fixed inset-0 z-30 flex items-center justify-center short:p-1.5 bg-[#0B0711]/85 backdrop-blur-sm p-4">
+      <div className="w-full max-w-sm max-h-full overflow-y-auto rounded-2xl glass p-6 short:p-4 text-center shadow-2xl">
         <h2 className="font-display text-3xl font-bold text-white mb-1">Juego en Pausa</h2>
         <p className="text-xs text-slate-400 mb-6">Pulsa Esc o Reanudar para volver al asfalto</p>
 
@@ -97,8 +97,8 @@ export function ResultsModal({
   const car = getCarEntry(result.carId);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0B0711]/88 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md rounded-2xl glass p-6 shadow-2xl">
+    <div className="fixed inset-0 z-30 flex items-center justify-center short:p-1.5 bg-[#0B0711]/88 backdrop-blur-sm p-4">
+      <div className="w-full max-w-md max-h-full overflow-y-auto rounded-2xl glass p-6 short:p-4 shadow-2xl">
         <div className="text-center mb-5">
           <div className="text-xs text-slate-400 mb-1">
             <span>{track.name}</span>

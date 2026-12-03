@@ -95,8 +95,8 @@ export function TrackSelectModal({
   onStartRace,
 }: TrackSelectModalProps) {
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0B0711]/90 backdrop-blur-sm p-3 md:p-6">
-      <div className="w-full max-w-5xl max-h-[94vh] flex flex-col rounded-2xl glass overflow-hidden shadow-2xl">
+    <div className="fixed inset-0 z-30 flex items-center justify-center short:p-1.5 bg-[#0B0711]/90 backdrop-blur-sm p-3 md:p-6">
+      <div className="w-full max-w-5xl max-h-[94vh] flex flex-col rounded-2xl glass overflow-hidden short:max-h-full short:overflow-y-auto shadow-2xl">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 border-b border-white/10">
           <div>
@@ -213,7 +213,7 @@ export function TrackSelectModal({
         )}
 
         {/* 4 District Cards */}
-        <div className="flex-1 overflow-y-auto p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="flex-1 overflow-y-auto p-5 grid short:flex-none short:overflow-visible grid-cols-1 md:grid-cols-2 gap-4">
           {TRACKS.map((track) => {
             const selected = save.selectedTrack === track.id;
             const rec = save.records[track.id];
