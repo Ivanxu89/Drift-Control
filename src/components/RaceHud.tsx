@@ -3,7 +3,7 @@ import { Coins, Pause, Shield, Siren, Volume2, VolumeX, Zap } from 'lucide-react
 import { HudSnapshot, TrackData } from '../game/types';
 import { MutableRefObject } from 'react';
 import { TouchInput } from '../game/touch';
-import { TouchPedals, TouchSteering } from './TouchControls';
+import { TouchArrow, TouchNitro } from './TouchControls';
 
 interface RaceHudProps {
   track: TrackData;
@@ -380,7 +380,7 @@ export function RaceHud({ track, hud, muted, onPause, onToggleMute, onTurboPress
       </div>
       )}
       {touchInputRef && <div aria-hidden="true" className="h-[34vh] shrink-0" />}
-      {/* Mobile controls: steering wheel · speedometer · pedals, pinned to the bottom corners */}
+      {/* Mobile controls: left arrow · speedometer · nitro + right arrow (the car accelerates on its own) */}
       {touchInputRef && (
         <div
           className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2"
@@ -390,11 +390,14 @@ export function RaceHud({ track, hud, muted, onPause, onToggleMute, onTurboPress
             paddingBottom: 'max(10px, env(safe-area-inset-bottom))',
           }}
         >
-          <TouchSteering inputRef={touchInputRef} />
+          <TouchArrow side="left" inputRef={touchInputRef} />
           <div className="glass rounded-full p-1 origin-bottom scale-[0.62] -mb-6">
             <Speedometer speed={hud.speedKmh} turbo={hud.turbo} turboActive={hud.turboActive} />
           </div>
-          <TouchPedals inputRef={touchInputRef} turbo={hud.turbo} turboActive={hud.turboActive} onTurboPress={onTurboPress} />
+          <div className="flex items-end gap-3">
+            <TouchNitro inputRef={touchInputRef} turbo={hud.turbo} turboActive={hud.turboActive} onTurboPress={onTurboPress} />
+            <TouchArrow side="right" inputRef={touchInputRef} />
+          </div>
         </div>
       )}
     </div>

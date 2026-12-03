@@ -197,8 +197,6 @@ export function GameCanvas({
           if (touch?.active) {
             const keySteer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
             input.steerAxis = touch.steer !== 0 ? touch.steer : keySteer;
-            input.throttle = touch.gas || heldKeys.has('KeyW') || heldKeys.has('ArrowUp') ? 1 : 0;
-            input.brake = input.brake || touch.brake;
           }
           engine.update(rawDt, input);
         }

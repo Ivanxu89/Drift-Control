@@ -44,8 +44,8 @@ export function RankingModal({
   };
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0B0711]/90 backdrop-blur-sm p-3 md:p-6">
-      <div className="w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl glass overflow-hidden shadow-2xl">
+    <div className="fixed inset-0 z-30 flex items-center justify-center short:p-1.5 bg-[#0B0711]/90 backdrop-blur-sm p-3 md:p-6">
+      <div className="w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl glass overflow-hidden short:max-h-full short:overflow-y-auto shadow-2xl">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 border-b border-white/10">
           <div className="flex items-center gap-3">
@@ -180,7 +180,7 @@ export function RankingModal({
         </div>
 
         {/* Leaderboard Table */}
-        <div className="flex-1 overflow-y-auto p-5">
+        <div className="flex-1 overflow-y-auto p-5 short:flex-none short:overflow-visible">
           {filtered.length === 0 ? (
             <div className="py-12 text-center text-sm text-slate-400">
               Aún no hay marcas registradas para este filtro. ¡Sal a la pista para estrenar la tabla!

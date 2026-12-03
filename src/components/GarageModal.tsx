@@ -154,8 +154,8 @@ export function GarageModal({
   const effControl = Math.min(10, car.rating.control + custom.upgrades.tires * 0.6 + custom.upgrades.chassis * 0.3);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0B0711]/90 backdrop-blur-sm p-3 md:p-6">
-      <div className="w-full max-w-5xl max-h-[94vh] flex flex-col rounded-2xl glass overflow-hidden shadow-2xl">
+    <div className="fixed inset-0 z-30 flex items-center justify-center short:p-1.5 bg-[#0B0711]/90 backdrop-blur-sm p-3 md:p-6">
+      <div className="w-full max-w-5xl max-h-[94vh] flex flex-col rounded-2xl glass overflow-hidden short:max-h-full short:overflow-y-auto shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
           <div>
@@ -218,7 +218,7 @@ export function GarageModal({
         </div>
 
         {/* Main Content Split */}
-        <div className="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12">
+        <div className="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 short:flex-none short:overflow-visible">
           {/* Left: Live 2.5D Preview & Stats */}
           <div className="lg:col-span-5 p-5 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-white/10 bg-[#130D1C]">
             <div>
