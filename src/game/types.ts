@@ -5,7 +5,7 @@ export type FreeRoamDifficulty = 'easy' | 'medium' | 'hard';
 /** Police cruisers patrolling the city in Modo Libre for each difficulty. */
 export const FREEROAM_POLICE_COUNT: Record<FreeRoamDifficulty, number> = { easy: 2, medium: 4, hard: 6 };
 
-export type CarBodyId = 'relampago' | 'sombra' | 'vipera' | 'kitsune' | 'titan';
+export type CarBodyId = 'relampago' | 'neko' | 'sombra' | 'oni' | 'vipera' | 'raijin' | 'kitsune' | 'kaiju' | 'titan';
 export type NpcVehicleKind = 'car' | 'truck' | 'bus';
 export type VinylStyle = 'none' | 'stripe' | 'twin' | 'side';
 export type SpoilerStyle = 'stock' | 'lip' | 'gt';
