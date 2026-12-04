@@ -58,7 +58,7 @@ export interface CarCatalogEntry {
   };
 }
 
-export type TrackId = 'centro' | 'puerto' | 'mercado' | 'metropoli';
+export type TrackId = 'centro' | 'puerto' | 'mercado' | 'metropoli' | 'bahia' | 'montana' | 'aeropuerto';
 
 export interface TrackTheme {
   ground: string;
@@ -176,6 +176,51 @@ export interface CityBlockRect {
   d: number;
 }
 
+export type StreetKind = 'boulevard' | 'avenue' | 'street';
+
+/** Open city lot: park (grass + trees), parking (lot + parked cars) or plaza (paved square) */
+export interface CityZone {
+  x: number;
+  y: number;
+  w: number;
+  d: number;
+  kind: 'park' | 'parking' | 'plaza';
+  seed: number;
+}
+
+/** Round solid obstacle (tree trunk, fountain, parked car, kiosk) */
+export interface CityObstacle {
+  x: number;
+  y: number;
+  r: number;
+}
+
+export interface Roundabout {
+  x: number;
+  y: number;
+  /** solid central island radius */
+  r: number;
+  /** outer radius of the asphalt ring */
+  ringR: number;
+  gx: number;
+  gy: number;
+  style: 'fountain' | 'garden' | 'neon';
+}
+
+/** Winding mountain road east of the city, connected to two boulevards */
+export interface MountainZone {
+  points: TrackPoint[];
+  width: number;
+  region: { minX: number; maxX: number; minY: number; maxY: number };
+  peaks: Array<{ x: number; y: number; rx: number; ry: number }>;
+  pines: Array<{ x: number; y: number; r: number; shade: number }>;
+  rocks: Array<{ x: number; y: number; r: number }>;
+  /** indices of tight corners, for chevron signs */
+  hairpins: number[];
+  /** street index (row) of the two city entrances */
+  entranceRows: [number, number];
+}
+
 export interface CityGridData {
   cellSize: number;
   streetWidth: number;
@@ -191,7 +236,16 @@ export interface CityGridData {
   parkedCars: ParkedCar[];
   pedestrians: SidewalkPedestrian[];
   coinSeeds: Array<{ x: number; y: number; idx: number }>;
+  /** whole world incl. mountain (minimap / camera) */
   bounds: { minX: number; maxX: number; minY: number; maxY: number };
+  /** drivable city rectangle */
+  cityBounds: { minX: number; maxX: number; minY: number; maxY: number };
+  streetKinds: StreetKind[];
+  streetWidths: number[];
+  zones: CityZone[];
+  obstacles: CityObstacle[];
+  roundabouts: Roundabout[];
+  mountain: MountainZone;
 }
 
 export interface TrackData {

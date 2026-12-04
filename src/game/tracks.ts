@@ -15,6 +15,7 @@ import {
   TrackProp,
   TrackTheme,
 } from './types';
+import { generateCityGrid } from './city';
 
 function seededRng(seed: number): () => number {
   let s = seed | 0;
@@ -88,6 +89,9 @@ const NEON_SIGNS: Record<TrackId, string[]> = {
   puerto: ['MUELLE 7', 'NAVIERA', 'TALLER', 'CARGA', 'FARO', 'DOCKS'],
   mercado: ['ARCADE', 'RAMEN', 'CLUB', 'CAFÉ 24H', 'BAZAR', 'NEÓN'],
   metropoli: ['TORRE X', 'TURBO', 'APEX', 'ARENA', 'SKYLINE', 'NITRO'],
+  bahia: ['MARINA', 'SUSHI', 'SURF', 'HOTEL', 'BAR 24H', 'FARO'],
+  montana: ['ONSEN', 'RYOKAN', 'MIRADOR', 'SOBA', 'TALLER', 'PASO'],
+  aeropuerto: ['TERMINAL', 'CARGO', 'HANGAR 3', 'GATE 12', 'DUTY FREE', 'TAXI'],
 };
 
 const THEMES: Record<TrackId, TrackTheme> = {
@@ -166,6 +170,63 @@ const THEMES: Record<TrackId, TrackTheme> = {
       { wall: '#504C66', roof: '#272536', window: '#FDA4AF', accent: '#FB7185', brick: false },
     ],
     propKind: 'towers',
+  },
+  bahia: {
+    ground: '#1E2A2E',
+    sidewalk: '#6B6A60',
+    sidewalkSeam: '#4A4A42',
+    road: '#22303A',
+    roadInner: '#1B2730',
+    curbA: '#38BDF8',
+    curbB: '#E6E1D3',
+    edgeLine: '#E7C15A',
+    line: 'rgba(230, 230, 220, 0.5)',
+    neonPrimary: '#38BDF8',
+    neonSecondary: '#F472B6',
+    buildingPalettes: [
+      { wall: '#8A8578', roof: '#3E3B35', window: '#FDE68A', accent: '#38BDF8', brick: false },
+      { wall: '#5B6B78', roof: '#2C343B', window: '#BAE6FD', accent: '#F472B6', brick: false },
+      { wall: '#7A5E52', roof: '#3A2C26', window: '#FBCFE8', accent: '#F472B6', brick: true },
+    ],
+    propKind: 'trees',
+  },
+  montana: {
+    ground: '#1D2620',
+    sidewalk: '#5F6457',
+    sidewalkSeam: '#41463C',
+    road: '#262B2E',
+    roadInner: '#1F2427',
+    curbA: '#DC2626',
+    curbB: '#E5E7EB',
+    edgeLine: '#E5E7EB',
+    line: 'rgba(250, 204, 21, 0.62)',
+    neonPrimary: '#A3E635',
+    neonSecondary: '#F59E0B',
+    buildingPalettes: [
+      { wall: '#6B4F3A', roof: '#2F241C', window: '#FCD34D', accent: '#F59E0B', brick: false },
+      { wall: '#5C5F58', roof: '#2B2D29', window: '#D9F99D', accent: '#A3E635', brick: true },
+      { wall: '#4E4436', roof: '#26201A', window: '#FDBA74', accent: '#F59E0B', brick: false },
+    ],
+    propKind: 'trees',
+  },
+  aeropuerto: {
+    ground: '#1A1F2A',
+    sidewalk: '#585E68',
+    sidewalkSeam: '#3B4049',
+    road: '#1F2631',
+    roadInner: '#19202A',
+    curbA: '#3B82F6',
+    curbB: '#F8FAFC',
+    edgeLine: '#FACC15',
+    line: 'rgba(96, 165, 250, 0.6)',
+    neonPrimary: '#60A5FA',
+    neonSecondary: '#FACC15',
+    buildingPalettes: [
+      { wall: '#5A6270', roof: '#2A2F38', window: '#BFDBFE', accent: '#60A5FA', brick: false },
+      { wall: '#6B6F78', roof: '#30333A', window: '#FEF08A', accent: '#FACC15', brick: false },
+      { wall: '#4A5060', roof: '#23262E', window: '#93C5FD', accent: '#60A5FA', brick: false },
+    ],
+    propKind: 'containers',
   },
 };
 
@@ -438,7 +499,7 @@ function generateTrackData(
     }
   }
 
-  const cityGrid = generateCityGrid(id, theme, seed + 700);
+  const cityGrid = generateCityGrid(theme, NEON_SIGNS[id], seed + 700);
 
   return {
     id,
@@ -468,240 +529,6 @@ function generateTrackData(
       maxY: maxY + pad,
     },
     cityGrid,
-  };
-}
-
-function generateCityGrid(id: TrackId, theme: TrackTheme, seed: number): CityGridData {
-  const rng = seededRng(seed);
-  const cellSize = 520;
-  const streetWidth = 148;
-  const gridMinIndex = -3;
-  const gridMaxIndex = 3;
-  const streetCoords: number[] = [];
-  for (let i = gridMinIndex; i <= gridMaxIndex; i++) {
-    streetCoords.push(i * cellSize);
-  }
-
-  const blocks: CityBlockRect[] = [];
-  const buildings: Building25D[] = [];
-  const lamps: StreetLamp[] = [];
-  const props: TrackProp[] = [];
-  const crosswalks: RoadCrosswalk[] = [];
-  const overheadSignals: OverheadSignal[] = [];
-  const parkedCars: ParkedCar[] = [];
-  const pedestrians: SidewalkPedestrian[] = [];
-  const coinSeeds: Array<{ x: number; y: number; idx: number }> = [];
-
-  const signs = NEON_SIGNS[id];
-  const roofTypes: Building25D['roofFeature'][] = ['ac', 'vents', 'billboard', 'helipad'];
-  const parkedModels: CarBodyId[] = ['relampago', 'sombra', 'vipera', 'kitsune'];
-  const parkedColors = ['#EAB308', '#16A34A', '#3B82F6', '#94A3B8', '#DC2626'];
-  const shirtColors = ['#22D3EE', '#F59E0B', '#E11D48', '#E2E8F0', '#34D399'];
-
-  // 1. Interior 6x6 solid city blocks between avenues
-  const compoundSize = 316; // leaves ~28px sidewalk apron around 372x372 island
-  for (let ix = 0; ix < streetCoords.length - 1; ix++) {
-    for (let iy = 0; iy < streetCoords.length - 1; iy++) {
-      const bx = (streetCoords[ix] + streetCoords[ix + 1]) / 2;
-      const by = (streetCoords[iy] + streetCoords[iy + 1]) / 2;
-      blocks.push({ x: bx, y: by, w: compoundSize, d: compoundSize });
-
-      // 2x2 sub-buildings packed inside the compound footprint (±158)
-      const offsets: Array<[number, number]> = [
-        [-78, -78],
-        [78, -78],
-        [-78, 78],
-        [78, 78],
-      ];
-      for (const [ox, oy] of offsets) {
-        if (rng() < 0.14) continue; // occasional courtyard plaza
-        const bw = 122 + rng() * 24;
-        const bd = 120 + rng() * 24;
-        const height = 105 + rng() * 155;
-        buildings.push({
-          x: bx + ox,
-          y: by + oy,
-          w: bw,
-          d: bd,
-          height,
-          paletteIdx: Math.floor(rng() * theme.buildingPalettes.length),
-          hasNeonSign: rng() < 0.42,
-          neonText: signs[Math.floor(rng() * signs.length)],
-          neonColor: rng() < 0.5 ? theme.neonPrimary : theme.neonSecondary,
-          roofFeature: roofTypes[Math.floor(rng() * (height > 180 ? 4 : 3))],
-          windowRows: 3 + Math.floor(rng() * 4),
-          windowCols: 3 + Math.floor(rng() * 2),
-          seed: rng(),
-        });
-      }
-
-      // Corner streetlamps & sidewalk props on block apron
-      const apron = compoundSize / 2 + 16;
-      const corners: Array<[number, number, number]> = [
-        [bx - apron, by - apron, Math.PI * 0.25],
-        [bx + apron, by - apron, Math.PI * 0.75],
-        [bx - apron, by + apron, -Math.PI * 0.25],
-        [bx + apron, by + apron, -Math.PI * 0.75],
-      ];
-      for (let c = 0; c < corners.length; c++) {
-        const [lx, ly, lang] = corners[c];
-        if ((ix + iy + c) % 2 === 0) {
-          lamps.push({
-            x: lx,
-            y: ly,
-            color: (ix + iy) % 2 === 0 ? theme.neonSecondary : '#FDE68A',
-            angle: lang,
-          });
-        } else if (rng() < 0.65) {
-          const colors = [theme.neonPrimary, theme.neonSecondary, '#E11D48', '#10B981'];
-          props.push({
-            x: lx,
-            y: ly,
-            kind: theme.propKind,
-            angle: lang,
-            variant: rng(),
-            color: colors[Math.floor(rng() * colors.length)],
-          });
-        }
-      }
-
-      // Sidewalk pedestrians strolling along block edge
-      if (rng() < 0.75) {
-        const horizontal = rng() < 0.5;
-        const side = rng() < 0.5 ? -1 : 1;
-        pedestrians.push({
-          baseX: horizontal ? bx : bx + side * (apron - 2),
-          baseY: horizontal ? by + side * (apron - 2) : by,
-          axisAngle: horizontal ? 0 : Math.PI / 2,
-          range: 45 + rng() * 65,
-          speed: 0.6 + rng() * 0.5,
-          phase: rng() * Math.PI * 2,
-          shirtColor: shirtColors[Math.floor(rng() * shirtColors.length)],
-        });
-      }
-
-      // Occasional parked car tucked into sidewalk shoulder outside driving lanes
-      if (rng() < 0.42) {
-        const onTop = rng() < 0.5;
-        parkedCars.push({
-          x: onTop ? bx + (rng() - 0.5) * 90 : bx + (rng() < 0.5 ? -apron : apron),
-          y: onTop ? by + (rng() < 0.5 ? -apron : apron) : by + (rng() - 0.5) * 90,
-          angle: onTop ? (rng() < 0.5 ? Math.PI / 2 : -Math.PI / 2) : (rng() < 0.5 ? 0 : Math.PI),
-          carId: parkedModels[Math.floor(rng() * parkedModels.length)],
-          color: parkedColors[Math.floor(rng() * parkedColors.length)],
-        });
-      }
-    }
-  }
-
-  // 2. Perimeter skyline buildings framing outside the outermost avenues
-  const outerMin = streetCoords[0] - streetWidth / 2;
-  const outerMax = streetCoords[streetCoords.length - 1] + streetWidth / 2;
-  const perimeterRing = 210;
-  for (let i = 0; i < streetCoords.length - 1; i++) {
-    const mid = (streetCoords[i] + streetCoords[i + 1]) / 2;
-    const perimSpots: Array<[number, number]> = [
-      [mid, outerMin - perimeterRing],
-      [mid, outerMax + perimeterRing],
-      [outerMin - perimeterRing, mid],
-      [outerMax + perimeterRing, mid],
-    ];
-    for (const [px, py] of perimSpots) {
-      buildings.push({
-        x: px,
-        y: py,
-        w: 220,
-        d: 220,
-        height: 150 + rng() * 140,
-        paletteIdx: Math.floor(rng() * theme.buildingPalettes.length),
-        hasNeonSign: rng() < 0.35,
-        neonText: signs[Math.floor(rng() * signs.length)],
-        neonColor: rng() < 0.5 ? theme.neonPrimary : theme.neonSecondary,
-        roofFeature: 'ac',
-        windowRows: 4,
-        windowCols: 4,
-        seed: rng(),
-      });
-    }
-  }
-
-  // 3. Crosswalks, overhead traffic signals & coins along avenues
-  const stencilWords = ['SLOW', 'STOP', 'CIUDAD', 'LIBRE'];
-  let coinIdx = 0;
-  for (let ix = 0; ix < streetCoords.length; ix++) {
-    for (let iy = 0; iy < streetCoords.length; iy++) {
-      const sx = streetCoords[ix];
-      const sy = streetCoords[iy];
-
-      // Overhead traffic light wire across intersections
-      if ((ix + iy) % 2 === 0) {
-        const span = streetWidth * 0.62;
-        overheadSignals.push({
-          x1: sx - span,
-          y1: sy - span,
-          x2: sx + span,
-          y2: sy + span,
-          lightColor: ix % 2 === 0 ? '#EF4444' : '#22C55E',
-        });
-      }
-
-      // Crosswalks at intersection entries
-      const cwOff = streetWidth * 0.56;
-      if (iy < streetCoords.length - 1) {
-        crosswalks.push({
-          x: sx,
-          y: sy + cwOff,
-          angle: 0,
-          width: streetWidth * 0.92,
-          stencil: (ix + iy) % 3 === 0 ? stencilWords[(ix + iy) % stencilWords.length] : undefined,
-        });
-      }
-      if (ix < streetCoords.length - 1) {
-        crosswalks.push({
-          x: sx + cwOff,
-          y: sy,
-          angle: Math.PI / 2,
-          width: streetWidth * 0.92,
-        });
-      }
-
-      // Scattered coins along avenue midpoints
-      if (ix < streetCoords.length - 1 && (ix + iy) % 2 === 0) {
-        const mx = (sx + streetCoords[ix + 1]) / 2;
-        const lane = rng() < 0.5 ? -36 : 36;
-        coinSeeds.push({ x: mx - 36, y: sy + lane, idx: coinIdx++ });
-        coinSeeds.push({ x: mx + 36, y: sy + lane, idx: coinIdx++ });
-      }
-      if (iy < streetCoords.length - 1 && (ix + iy) % 2 === 1) {
-        const my = (sy + streetCoords[iy + 1]) / 2;
-        const lane = rng() < 0.5 ? -36 : 36;
-        coinSeeds.push({ x: sx + lane, y: my - 36, idx: coinIdx++ });
-        coinSeeds.push({ x: sx + lane, y: my + 36, idx: coinIdx++ });
-      }
-    }
-  }
-
-  return {
-    cellSize,
-    streetWidth,
-    gridMinIndex,
-    gridMaxIndex,
-    streetCoords,
-    blocks,
-    buildings,
-    lamps,
-    props,
-    crosswalks,
-    overheadSignals,
-    parkedCars,
-    pedestrians,
-    coinSeeds,
-    bounds: {
-      minX: outerMin,
-      maxX: outerMax,
-      minY: outerMin,
-      maxY: outerMax,
-    },
   };
 }
 
@@ -809,6 +636,88 @@ export const TRACKS: TrackData[] = [
     3,
     45,
     404
+  ),
+  generateTrackData(
+    'bahia',
+    'Bahía Sakura',
+    'Paseo Marítimo',
+    'Media',
+    'Paseo junto al mar entre palmeras y cerezos: eses largas y rápidas con una horquilla final junto a la marina.',
+    [
+      [0, -900],
+      [900, -1000],
+      [1400, -600],
+      [1300, 0],
+      [1500, 600],
+      [1000, 1050],
+      [300, 900],
+      [-200, 1150],
+      [-900, 1000],
+      [-1300, 500],
+      [-1100, -100],
+      [-1400, -600],
+      [-800, -1000],
+    ],
+    126,
+    3,
+    45,
+    505
+  ),
+  generateTrackData(
+    'montana',
+    'Paso del Dragón',
+    'Puerto de Montaña',
+    'Técnica',
+    'Carretera estrecha de montaña con horquillas encadenadas: frena tarde, cruza el coche y sal derrapando.',
+    [
+      [0, -1100],
+      [700, -1150],
+      [1000, -800],
+      [600, -550],
+      [1050, -250],
+      [1250, 250],
+      [800, 450],
+      [1200, 850],
+      [800, 1200],
+      [100, 1050],
+      [-300, 1250],
+      [-900, 1150],
+      [-1150, 700],
+      [-700, 450],
+      [-1150, 100],
+      [-1000, -500],
+      [-600, -850],
+    ],
+    112,
+    3,
+    45,
+    606
+  ),
+  generateTrackData(
+    'aeropuerto',
+    'Aeródromo Kaze',
+    'Terminal de Carga',
+    'Alta Velocidad',
+    'Rectas enormes junto a hangares y pistas de aterrizaje iluminadas: perfecto para el nitro.',
+    [
+      [0, -1250],
+      [1300, -1250],
+      [1600, -900],
+      [1500, -200],
+      [1600, 500],
+      [1350, 1150],
+      [500, 1250],
+      [-300, 1000],
+      [-1100, 1250],
+      [-1550, 800],
+      [-1400, 0],
+      [-1600, -800],
+      [-1100, -1250],
+    ],
+    134,
+    3,
+    45,
+    707
   ),
 ];
 

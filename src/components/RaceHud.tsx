@@ -50,6 +50,49 @@ function Shields({ lives, maxLives, className = '' }: { lives: number; maxLives:
   );
 }
 
+/** Free-roam minimap: streets, parks, roundabouts and the mountain pass, in the given box */
+export function CityMinimap({ track, ox, oy, w, h }: { track: TrackData; ox: number; oy: number; w: number; h: number }) {
+  const g = track.cityGrid;
+  const b = g.bounds;
+  const bw = Math.max(1, b.maxX - b.minX);
+  const bh = Math.max(1, b.maxY - b.minY);
+  const X = (x: number) => ((x - b.minX) / bw) * w + ox;
+  const Y = (y: number) => ((y - b.minY) / bh) * h + oy;
+  const cb = g.cityBounds;
+  const mtn = g.mountain.points
+    .filter((_, i) => i % 6 === 0)
+    .map((p) => `${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`)
+    .join(' ');
+  return (
+    <g>
+      <rect x={X(g.mountain.region.minX)} y={Y(g.mountain.region.minY)} width={X(g.mountain.region.maxX) - X(g.mountain.region.minX)} height={Y(g.mountain.region.maxY) - Y(g.mountain.region.minY)} fill="rgba(74,124,64,0.18)" />
+      {g.zones.map((z, i) => (
+        <rect
+          key={i}
+          x={X(z.x - z.w / 2)}
+          y={Y(z.y - z.d / 2)}
+          width={(z.w / bw) * w}
+          height={(z.d / bh) * h}
+          fill={z.kind === 'park' ? 'rgba(74,222,128,0.35)' : z.kind === 'parking' ? 'rgba(96,165,250,0.3)' : 'rgba(255,255,255,0.15)'}
+        />
+      ))}
+      {g.streetCoords.map((c, idx) => {
+        const sw = g.streetKinds[idx] === 'boulevard' ? 1.5 : g.streetKinds[idx] === 'avenue' ? 1.1 : 0.7;
+        return (
+          <g key={idx}>
+            <line x1={X(cb.minX)} y1={Y(c)} x2={X(cb.maxX)} y2={Y(c)} stroke="rgba(255,255,255,0.2)" strokeWidth={sw} />
+            <line x1={X(c)} y1={Y(cb.minY)} x2={X(c)} y2={Y(cb.maxY)} stroke="rgba(255,255,255,0.2)" strokeWidth={sw} />
+          </g>
+        );
+      })}
+      <polyline points={mtn} fill="none" stroke="rgba(250,204,21,0.55)" strokeWidth="1.3" strokeLinejoin="round" />
+      {g.roundabouts.map((r, i) => (
+        <circle key={i} cx={X(r.x)} cy={Y(r.y)} r={1.6} fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.8" />
+      ))}
+    </g>
+  );
+}
+
 /** 240° arc speedometer with turbo ring */
 function Speedometer({ speed, turbo, turboActive }: { speed: number; turbo: number; turboActive: boolean }) {
   const R = 52;
@@ -247,17 +290,17 @@ export function RaceHud({ track, hud, muted, onPause, onToggleMute, onTurboPress
       {/* Center: countdown / banner / drift combo / arrest bars */}
       <div className="flex flex-col items-center justify-center gap-3">
         {hud.phase === 'countdown' && (
-          <div key={hud.countdownVal} className="relative grid place-items-center w-44 h-44 short:w-32 short:h-32">
+          <div key={hud.countdownVal} className={`relative grid place-items-center ${touchInputRef ? 'w-24 h-24' : 'w-44 h-44 short:w-32 short:h-32'}`}>
             <div className="countdown-ring absolute inset-0 rounded-full border-4 border-[#FF2E88]" />
             <div className="absolute inset-4 rounded-full border border-white/15 glass" />
-            <div className="relative font-display text-8xl short:text-6xl font-bold italic text-white glow-sakura tabular-nums anim-in">
+            <div className={`relative font-display font-bold italic text-white glow-sakura tabular-nums anim-in ${touchInputRef ? 'text-5xl' : 'text-8xl short:text-6xl'}`}>
               {hud.countdownVal}
             </div>
           </div>
         )}
         {hud.phase === 'active' && hud.bannerText && (
           <div
-            className="anim-in font-display text-3xl md:text-5xl font-bold italic tracking-wide px-6 py-1"
+            className={`anim-in font-display font-bold italic tracking-wide px-6 py-1 text-center ${touchInputRef ? 'text-base leading-tight max-w-[60vw]' : 'text-3xl md:text-5xl'}`}
             style={{ color: hud.bannerColor, textShadow: `0 0 24px ${hud.bannerColor}99, 0 4px 0 #040308` }}
           >
             {hud.bannerText}
@@ -266,7 +309,7 @@ export function RaceHud({ track, hud, muted, onPause, onToggleMute, onTurboPress
         {showCombo && (
           <div className="flex flex-col items-center">
             <div className="font-jp text-xs font-bold tracking-[0.4em] text-[#FF7AB5]">ドリフト</div>
-            <div className="font-display text-4xl md:text-5xl font-bold italic text-white glow-sakura tabular-nums leading-none">
+            <div className={`font-display font-bold italic text-white glow-sakura tabular-nums leading-none ${touchInputRef ? 'text-2xl' : 'text-4xl md:text-5xl'}`}>
               +{hud.driftCombo.toLocaleString('es-ES')}
             </div>
             {hud.driftMultiplier > 1 && (
@@ -277,8 +320,8 @@ export function RaceHud({ track, hud, muted, onPause, onToggleMute, onTurboPress
           </div>
         )}
         {(hud.mode === 'pursuit' || hud.mode === 'freeroam') && hud.arrestProgress > 8 && (
-          <div className="glass cut-sm w-64 px-3 py-2 border-[#FF4D6D]/70 text-center">
-            <div className="text-[11px] font-display font-bold tracking-widest text-[#FF4D6D] mb-1 tabular-nums">
+          <div className={`glass cut-sm px-3 border-[#FF4D6D]/70 text-center ${touchInputRef ? 'w-44 py-1' : 'w-64 py-2'}`}>
+            <div className={`font-display font-bold tracking-widest text-[#FF4D6D] mb-1 tabular-nums ${touchInputRef ? 'text-[9px]' : 'text-[11px]'}`}>
               ¡DETENCIÓN EN CURSO! {hud.arrestProgress}%
             </div>
             <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
@@ -287,8 +330,8 @@ export function RaceHud({ track, hud, muted, onPause, onToggleMute, onTurboPress
           </div>
         )}
         {hud.mode === 'freeroam' && hud.wantedState === 'evading' && hud.arrestProgress <= 8 && (
-          <div className="glass cut-sm w-64 px-3 py-2 border-[#7CFFB2]/60 text-center">
-            <div className="text-[11px] font-display font-bold tracking-widest text-[#7CFFB2] mb-1 tabular-nums">
+          <div className={`glass cut-sm px-3 border-[#7CFFB2]/60 text-center ${touchInputRef ? 'w-44 py-1' : 'w-64 py-2'}`}>
+            <div className={`font-display font-bold tracking-widest text-[#7CFFB2] mb-1 tabular-nums ${touchInputRef ? 'text-[9px]' : 'text-[11px]'}`}>
               FUERA DE VISTA · {hud.evadeProgress}%
             </div>
             <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
@@ -304,19 +347,7 @@ export function RaceHud({ track, hud, muted, onPause, onToggleMute, onTurboPress
           <div className="hud-label mb-1 px-0.5">Mapa</div>
           <svg viewBox="0 0 90 70" className="w-[120px] h-[94px]">
             {hud.mode === 'freeroam' ? (
-              track.cityGrid.streetCoords.map((c, idx) => {
-                const gb = track.cityGrid.bounds;
-                const gw = Math.max(1, gb.maxX - gb.minX);
-                const gh = Math.max(1, gb.maxY - gb.minY);
-                const nx = ((c - gb.minX) / gw) * 76 + 7;
-                const ny = ((c - gb.minY) / gh) * 56 + 7;
-                return (
-                  <g key={idx}>
-                    <line x1={7} y1={ny} x2={83} y2={ny} stroke="rgba(255,255,255,0.18)" strokeWidth="1.6" />
-                    <line x1={nx} y1={7} x2={nx} y2={63} stroke="rgba(255,255,255,0.18)" strokeWidth="1.6" />
-                  </g>
-                );
-              })
+              <CityMinimap track={track} ox={7} oy={7} w={76} h={56} />
             ) : (
               <>
                 <polygon points={miniPath} fill="none" stroke="rgba(46,230,214,0.18)" strokeWidth="7" strokeLinejoin="round" />

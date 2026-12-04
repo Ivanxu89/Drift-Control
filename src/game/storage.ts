@@ -89,6 +89,9 @@ export function createInitialSaveState(): SaveState {
       puerto: { bestDriftScore: 0, bestRaceTimeMs: null, bestLapTimeMs: null, bestPursuitMs: 0 },
       mercado: { bestDriftScore: 0, bestRaceTimeMs: null, bestLapTimeMs: null, bestPursuitMs: 0 },
       metropoli: { bestDriftScore: 0, bestRaceTimeMs: null, bestLapTimeMs: null, bestPursuitMs: 0 },
+      bahia: { bestDriftScore: 0, bestRaceTimeMs: null, bestLapTimeMs: null, bestPursuitMs: 0 },
+      montana: { bestDriftScore: 0, bestRaceTimeMs: null, bestLapTimeMs: null, bestPursuitMs: 0 },
+      aeropuerto: { bestDriftScore: 0, bestRaceTimeMs: null, bestLapTimeMs: null, bestPursuitMs: 0 },
     },
     rankings: createSeedRankings(),
     muted: false,
@@ -118,7 +121,7 @@ export function loadSaveState(): SaveState {
       }
     }
 
-    const trackIds: TrackId[] = ['centro', 'puerto', 'mercado', 'metropoli'];
+    const trackIds: TrackId[] = ['centro', 'puerto', 'mercado', 'metropoli', 'bahia', 'montana', 'aeropuerto'];
     const mergedRecords = { ...fallback.records };
     if (parsed.records) {
       for (const tid of trackIds) {

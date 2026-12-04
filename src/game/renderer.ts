@@ -1,3 +1,4 @@
+import { drawFreeRoamGround } from './cityRenderer';
 import { getCarEntry } from './catalog';
 import { getNpcSprite, getTexture, getTintedCarSprite, NpcSpriteId, SPRITE_HAS_WING } from './carSprites';
 import {
@@ -1134,94 +1135,7 @@ export function renderWorld25D(
   }
 
   if (isFreeRoam) {
-    const sw = grid.streetWidth * scale;
-    const minC = grid.streetCoords[0] - grid.streetWidth / 2;
-    const maxC = grid.streetCoords[grid.streetCoords.length - 1] + grid.streetWidth / 2;
-    const xStart = toX(minC);
-    const xEnd = toX(maxC);
-    const yStart = toY(minC);
-    const yEnd = toY(maxC);
-
-    ctx.lineCap = 'butt';
-
-    // Outer dark curb shadow under all avenues
-    ctx.strokeStyle = '#0D1117';
-    ctx.lineWidth = sw + 12 * scale;
-    ctx.beginPath();
-    for (const coord of grid.streetCoords) {
-      const sy = toY(coord);
-      if (sy > -200 && sy < height + 200) {
-        ctx.moveTo(xStart, sy + 2 * scale);
-        ctx.lineTo(xEnd, sy + 2 * scale);
-      }
-      const sx = toX(coord);
-      if (sx > -200 && sx < width + 200) {
-        ctx.moveTo(sx, yStart);
-        ctx.lineTo(sx, yEnd);
-      }
-    }
-    ctx.stroke();
-
-    // Yellow urban edge curb lines
-    ctx.strokeStyle = track.theme.edgeLine;
-    ctx.lineWidth = sw + 2 * scale;
-    ctx.beginPath();
-    for (const coord of grid.streetCoords) {
-      const sy = toY(coord);
-      if (sy > -200 && sy < height + 200) {
-        ctx.moveTo(xStart, sy);
-        ctx.lineTo(xEnd, sy);
-      }
-      const sx = toX(coord);
-      if (sx > -200 && sx < width + 200) {
-        ctx.moveTo(sx, yStart);
-        ctx.lineTo(sx, yEnd);
-      }
-    }
-    ctx.stroke();
-
-    // Textured Asphalt on all avenues
-    ctx.strokeStyle = aspPattern ?? track.theme.road;
-    ctx.lineWidth = sw - 4 * scale;
-    ctx.beginPath();
-    for (const coord of grid.streetCoords) {
-      const sy = toY(coord);
-      if (sy > -200 && sy < height + 200) {
-        ctx.moveTo(xStart, sy);
-        ctx.lineTo(xEnd, sy);
-      }
-      const sx = toX(coord);
-      if (sx > -200 && sx < width + 200) {
-        ctx.moveTo(sx, yStart);
-        ctx.lineTo(sx, yEnd);
-      }
-    }
-    ctx.stroke();
-
-    // Dashed Center Lane Dividers (between intersections)
-    ctx.setLineDash([16 * scale, 18 * scale]);
-    ctx.strokeStyle = track.theme.line;
-    ctx.lineWidth = 2.2 * scale;
-    const halfInt = grid.streetWidth * 0.56;
-    ctx.beginPath();
-    for (let i = 0; i < grid.streetCoords.length - 1; i++) {
-      const a = grid.streetCoords[i] + halfInt;
-      const b = grid.streetCoords[i + 1] - halfInt;
-      for (const coord of grid.streetCoords) {
-        const sy = toY(coord);
-        if (sy > -100 && sy < height + 100) {
-          ctx.moveTo(toX(a), sy);
-          ctx.lineTo(toX(b), sy);
-        }
-        const sx = toX(coord);
-        if (sx > -100 && sx < width + 100) {
-          ctx.moveTo(sx, toY(a));
-          ctx.lineTo(sx, toY(b));
-        }
-      }
-    }
-    ctx.stroke();
-    ctx.setLineDash([]);
+    drawFreeRoamGround({ ctx, track, scale, toX, toY, width, height, asphalt: aspPattern, time: state.time });
   } else {
     const pts = track.points;
     const roadW = track.roadWidth * scale;
