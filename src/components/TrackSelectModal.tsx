@@ -1,5 +1,6 @@
 import { Compass, Flag, Play, ShieldAlert, Timer, Trophy, X } from 'lucide-react';
 import { TRACKS } from '../game/tracks';
+import { CityMinimap } from './RaceHud';
 import { FREEROAM_POLICE_COUNT, FreeRoamDifficulty, GameMode, SaveState, TrackData, TrackId } from '../game/types';
 
 const DIFFICULTIES: Array<{ id: FreeRoamDifficulty; label: string; jp: string; color: string }> = [
@@ -28,23 +29,9 @@ function formatMs(ms: number | null): string {
 
 function TrackMinimapSvg({ track, mode }: { track: TrackData; mode: GameMode }) {
   if (mode === 'freeroam') {
-    const grid = track.cityGrid;
-    const gb = grid.bounds;
-    const gw = Math.max(1, gb.maxX - gb.minX);
-    const gh = Math.max(1, gb.maxY - gb.minY);
     return (
       <svg viewBox="0 0 160 110" className="w-full h-28 rounded-lg bg-[#100A17] border border-white/8">
-        {grid.streetCoords.map((c, idx) => {
-          const nx = ((c - gb.minX) / gw) * 140 + 10;
-          const ny = ((c - gb.minY) / gh) * 90 + 10;
-          return (
-            <g key={idx}>
-              <line x1={10} y1={ny} x2={150} y2={ny} stroke={track.theme.neonPrimary} strokeOpacity={0.55} strokeWidth="2.2" />
-              <line x1={nx} y1={10} x2={nx} y2={100} stroke={track.theme.neonPrimary} strokeOpacity={0.55} strokeWidth="2.2" />
-            </g>
-          );
-        })}
-        <circle cx={80} cy={55} r="4.5" fill="#FF2E88" stroke="#0B0711" strokeWidth="1.5" />
+        <CityMinimap track={track} ox={6} oy={6} w={148} h={98} />
       </svg>
     );
   }
@@ -104,7 +91,7 @@ export function TrackSelectModal({
               Circuitos Urbanos y Modos de Juego
             </h2>
             <p className="text-xs text-slate-400">
-              Cuatro distritos nocturnos · Modo Libre con tráfico pesado y patrullas, Persecución, Carrera o Derrape
+              Siete distritos nocturnos · Modo Libre en una ciudad enorme con rotondas, parques y puerto de montaña, Persecución, Carrera o Derrape
             </p>
           </div>
 

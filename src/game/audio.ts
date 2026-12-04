@@ -136,37 +136,80 @@ export const soundFX = new SoundSynth();
 
 export type MusicTrack = 'menu' | 'race';
 
+interface Song {
+  file: string;
+  title: string;
+}
+
+/** Japanese-house soundtrack generated with Magnific. Each playlist rotates instead of looping one song. */
+const PLAYLISTS: Record<MusicTrack, Song[]> = {
+  menu: [
+    { file: 'menu', title: 'Tokyo Night House' },
+    { file: 'menu2', title: 'Midnight Lo-Fi' },
+  ],
+  race: [
+    { file: 'race', title: 'Neon Drift' },
+    { file: 'race2', title: 'City Pop Drive' },
+    { file: 'race3', title: 'Shibuya Deep' },
+    { file: 'race4', title: 'Taiko Rush' },
+  ],
+};
+
 /**
- * Japanese-house soundtrack (generated with Magnific). Two looping tracks with
- * a short crossfade; ducked while paused. Starts only after a user gesture.
+ * Plays the menu or race playlist with a short crossfade; every new race starts the
+ * next song and a finished song moves on to the following one. Ducked while paused.
+ * Starts only after a user gesture.
  */
 class MusicPlayer {
-  private tracks: Partial<Record<MusicTrack, HTMLAudioElement>> = {};
-  private current: MusicTrack | null = null;
+  private els: Record<string, HTMLAudioElement> = {};
+  private currentFile: string | null = null;
+  private currentCat: MusicTrack | null = null;
   private wanted: MusicTrack | null = null;
   private muted = false;
   private ducked = false;
   private unlocked = false;
   private fadeTimer = 0;
+  private idx: Record<MusicTrack, number> = {
+    menu: 0,
+    race: Math.floor(Math.random() * PLAYLISTS.race.length),
+  };
+  private listeners = new Set<(title: string) => void>();
   readonly baseVolume: Record<MusicTrack, number> = { menu: 0.55, race: 0.42 };
 
-  private get(track: MusicTrack): HTMLAudioElement {
-    let el = this.tracks[track];
+  private get(file: string): HTMLAudioElement {
+    let el = this.els[file];
     if (!el) {
-      el = new Audio(`${import.meta.env.BASE_URL}assets/music/${track}.mp3`);
-      el.loop = true;
+      el = new Audio(`${import.meta.env.BASE_URL}assets/music/${file}.mp3`);
+      el.loop = false;
       el.preload = 'auto';
       el.volume = 0;
-      this.tracks[track] = el;
+      el.addEventListener('ended', () => {
+        if (this.currentFile !== file || !this.currentCat) return;
+        const cat = this.currentCat;
+        this.idx[cat] = (this.idx[cat] + 1) % PLAYLISTS[cat].length;
+        this.start(cat);
+      });
+      this.els[file] = el;
     }
     return el;
+  }
+
+  /** Title of the song for the given playlist (what plays now, or next). */
+  title(cat: MusicTrack = this.currentCat ?? this.wanted ?? 'menu'): string {
+    return PLAYLISTS[cat][this.idx[cat]].title;
+  }
+
+  onChange(cb: (title: string) => void): () => void {
+    this.listeners.add(cb);
+    return () => this.listeners.delete(cb);
   }
 
   setMuted(muted: boolean) {
     this.muted = muted;
     if (muted) {
-      Object.values(this.tracks).forEach((el) => el?.pause());
-      this.current = null;
+      Object.values(this.els).forEach((el) => el.pause());
+      this.currentFile = null;
+      this.currentCat = null;
     } else if (this.wanted) {
       this.play(this.wanted);
     }
@@ -181,33 +224,42 @@ class MusicPlayer {
 
   setDucked(ducked: boolean) {
     this.ducked = ducked;
-    if (this.current) this.fadeTo(this.current);
+    if (this.currentFile && this.currentCat) this.fadeTo(this.currentFile, this.currentCat);
   }
 
-  play(track: MusicTrack) {
-    this.wanted = track;
+  play(cat: MusicTrack) {
+    const changed = this.wanted !== cat;
+    this.wanted = cat;
     if (this.muted || !this.unlocked) return;
-    if (this.current === track && !this.get(track).paused) {
-      this.fadeTo(track);
+    if (this.currentCat === cat && this.currentFile && !this.get(this.currentFile).paused) {
+      this.fadeTo(this.currentFile, cat);
       return;
     }
-    const el = this.get(track);
-    if (this.current !== track) el.currentTime = 0;
+    // Every new race (or return to the menu) moves on to the next song
+    if (changed && this.currentCat !== null) this.idx[cat] = (this.idx[cat] + 1) % PLAYLISTS[cat].length;
+    this.start(cat);
+  }
+
+  private start(cat: MusicTrack) {
+    const song = PLAYLISTS[cat][this.idx[cat]];
+    const el = this.get(song.file);
+    el.currentTime = 0;
     void el.play().catch(() => {
       this.unlocked = false; // wait for the next gesture
     });
-    this.current = track;
-    this.fadeTo(track);
+    this.currentFile = song.file;
+    this.currentCat = cat;
+    this.fadeTo(song.file, cat);
+    this.listeners.forEach((cb) => cb(song.title));
   }
 
-  private fadeTo(active: MusicTrack) {
+  private fadeTo(activeFile: string, cat: MusicTrack) {
     window.clearInterval(this.fadeTimer);
-    const target = this.baseVolume[active] * (this.ducked ? 0.35 : 1);
+    const target = this.baseVolume[cat] * (this.ducked ? 0.35 : 1);
     this.fadeTimer = window.setInterval(() => {
       let done = true;
-      (Object.keys(this.tracks) as MusicTrack[]).forEach((key) => {
-        const el = this.tracks[key]!;
-        const goal = key === active ? target : 0;
+      Object.entries(this.els).forEach(([file, el]) => {
+        const goal = file === activeFile ? target : 0;
         const next = el.volume + Math.sign(goal - el.volume) * 0.04;
         if (Math.abs(goal - el.volume) <= 0.04) {
           el.volume = goal;

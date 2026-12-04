@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getTintedCarSprite } from '../game/carSprites';
+import { music } from '../game/audio';
 import { ChevronRight, Coins, MapPin, Music2, Play, Trophy, Volume2, VolumeX, Wrench } from 'lucide-react';
 import { getCarEntry } from '../game/catalog';
 import { getTrackById } from '../game/tracks';
@@ -56,6 +57,8 @@ export function MainMenu({
   const car = getCarEntry(selectedCar);
   const track = getTrackById(selectedTrack);
   const mode = MODE_LABELS[selectedMode];
+  const [songTitle, setSongTitle] = useState(() => music.title('menu'));
+  useEffect(() => music.onChange(setSongTitle), []);
   const [thumb, setThumb] = useState(`${BASE}assets/cars/${selectedCar}.png`);
 
   // Paint the menu thumbnail with the player's real colours once the sprite is loaded
@@ -172,7 +175,7 @@ export function MainMenu({
               {muted ? 'Sonido apagado' : 'Sonando'}
             </span>
             <span className="text-xs font-semibold flex items-center gap-1">
-              <Music2 className="w-3 h-3 text-[#FF2E88]" /> Tokyo Night House
+              <Music2 className="w-3 h-3 text-[#FF2E88]" /> {songTitle}
             </span>
           </span>
           {!muted && <Volume2 className="w-4 h-4 text-slate-400 sm:hidden" />}

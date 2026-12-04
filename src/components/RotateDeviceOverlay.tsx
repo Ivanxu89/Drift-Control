@@ -29,7 +29,7 @@ export function RotateDeviceOverlay() {
         <div className="font-jp text-xs font-bold tracking-[0.35em] text-[#FF2E88] mb-2">ヨコ画面</div>
         <h2 className="font-display text-3xl font-bold italic text-white leading-tight">Gira el móvil</h2>
         <p className="mt-2 text-sm text-slate-400 max-w-[260px] mx-auto">
-          Drift Control se juega en horizontal: volante a la izquierda, pedales a la derecha.
+          Drift Control se juega en horizontal: una flecha a cada lado para girar y el coche acelera solo.
         </p>
       </div>
     </div>
