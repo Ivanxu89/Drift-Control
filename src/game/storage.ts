@@ -81,6 +81,7 @@ export function createInitialSaveState(): SaveState {
     selectedTrack: 'centro',
     selectedMode: 'pursuit',
     freeroamDifficulty: 'medium',
+    freeroamZone: 'ciudad',
     unlockedCars: ['relampago'],
     unlockedCosmetics,
     customizations: createDefaultCustomizations(),

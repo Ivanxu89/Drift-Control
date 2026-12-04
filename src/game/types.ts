@@ -10,6 +10,14 @@ export type NpcVehicleKind = 'car' | 'truck' | 'bus';
 export type VinylStyle = 'none' | 'stripe' | 'twin' | 'side';
 export type SpoilerStyle = 'stock' | 'lip' | 'gt';
 export type RimStyle = 'classic' | 'spokes' | 'turbo';
+/** Fender flares: none, bolt-on street kit or riveted over-fenders */
+export type WidebodyStyle = 'stock' | 'street' | 'overfender';
+/** Front aero: lip, dive planes or a big GT splitter */
+export type FrontAeroStyle = 'stock' | 'lip' | 'canards' | 'splitter';
+/** Extra air intakes on the hood / fenders */
+export type IntakeStyle = 'stock' | 'scoop' | 'naca' | 'louvers';
+/** JDM sticker sets */
+export type DecalStyle = 'none' | 'hinomaru' | 'wakaba' | 'banner' | 'touge' | 'sakura' | 'katana';
 
 export interface CarUpgrades {
   engine: number; // 0..3
@@ -25,6 +33,11 @@ export interface CarCustomization {
   neonColor: string; // 'none' or hex
   spoiler: SpoilerStyle;
   rims: RimStyle;
+  /** Optional body kit parts (older saves don't have them) */
+  widebody?: WidebodyStyle;
+  frontAero?: FrontAeroStyle;
+  intake?: IntakeStyle;
+  decal?: DecalStyle;
   upgrades: CarUpgrades;
 }
 
@@ -207,18 +220,55 @@ export interface Roundabout {
   style: 'fountain' | 'garden' | 'neon';
 }
 
-/** Winding mountain road east of the city, connected to two boulevards */
-export interface MountainZone {
+export type FreeRoamZoneId = 'ciudad' | 'montana' | 'poblados' | 'costa';
+export type OpenRoadKind = 'mountain' | 'country' | 'coastal';
+
+/** A road outside the town grid (mountain pass, country road, coastal highway) */
+export interface OpenRoad {
   points: TrackPoint[];
   width: number;
+  kind: OpenRoadKind;
+  /** indices of tight corners, for chevron signs */
+  hairpins: number[];
+  bbox: { minX: number; maxX: number; minY: number; maxY: number };
+}
+
+/** Village square: a round drivable plaza where roads meet */
+export interface Village {
+  x: number;
+  y: number;
+  r: number;
+  name: string;
+}
+
+/** Everything outside the town grid: roads, villages, terrain and scenery */
+export interface OutsideWorld {
+  terrain: 'forest' | 'farmland' | 'coast';
+  /** area painted with terrain (the town rectangle is excluded) */
   region: { minX: number; maxX: number; minY: number; maxY: number };
+  roads: OpenRoad[];
+  villages: Village[];
   peaks: Array<{ x: number; y: number; rx: number; ry: number }>;
   pines: Array<{ x: number; y: number; r: number; shade: number }>;
   rocks: Array<{ x: number; y: number; r: number }>;
-  /** indices of tight corners, for chevron signs */
-  hairpins: number[];
-  /** street index (row) of the two city entrances */
-  entranceRows: [number, number];
+  palms: Array<{ x: number; y: number; r: number; rot: number }>;
+  fields: Array<{ x: number; y: number; w: number; d: number; angle: number; color: string; stripe: string }>;
+  lakes: Array<{ x: number; y: number; rx: number; ry: number; rot: number }>;
+  /** sea polygon (coast zone) */
+  sea: Array<{ x: number; y: number }> | null;
+  /** sand strip along the shore */
+  beach: Array<{ x: number; y: number }> | null;
+  piers: Array<{ x: number; y: number; w: number; d: number }>;
+  lighthouse: { x: number; y: number } | null;
+  /** navigation graph over roads, village squares and town entrances */
+  nav: {
+    nodes: Array<{ x: number; y: number }>;
+    adj: number[][];
+    /** graph nodes that touch a town street node */
+    cityLinks: Array<{ node: number; gx: number; gy: number }>;
+  };
+  /** for each road: [connections at start, connections at end] */
+  roadEnds: Array<[Array<{ road: number; idx: number }>, Array<{ road: number; idx: number }>]>;
 }
 
 export interface CityGridData {
@@ -245,7 +295,8 @@ export interface CityGridData {
   zones: CityZone[];
   obstacles: CityObstacle[];
   roundabouts: Roundabout[];
-  mountain: MountainZone;
+  zone: FreeRoamZoneId;
+  outside: OutsideWorld;
 }
 
 export interface TrackData {
@@ -300,6 +351,7 @@ export interface SaveState {
   selectedTrack: TrackId;
   selectedMode: GameMode;
   freeroamDifficulty: FreeRoamDifficulty;
+  freeroamZone: FreeRoamZoneId;
   unlockedCars: CarBodyId[];
   unlockedCosmetics: Record<string, boolean>;
   customizations: Record<CarBodyId, CarCustomization>;

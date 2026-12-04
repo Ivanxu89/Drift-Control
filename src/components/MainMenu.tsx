@@ -13,6 +13,7 @@ interface MainMenuProps {
   selectedCar: CarBodyId;
   custom: CarCustomization;
   selectedTrack: TrackId;
+  zoneName?: string;
   selectedMode: GameMode;
   difficulty: FreeRoamDifficulty;
   muted: boolean;
@@ -45,6 +46,7 @@ export function MainMenu({
   selectedCar,
   custom,
   selectedTrack,
+  zoneName,
   selectedMode,
   difficulty,
   muted,
@@ -241,7 +243,7 @@ export function MainMenu({
               <div className="font-display text-xl font-bold text-white truncate">{car.name}</div>
               <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px]">
                 <span className="px-2 py-0.5 rounded-full bg-[#FF2E88]/15 text-[#FF7AB5] font-semibold">{mode.title}{selectedMode === 'freeroam' ? ` · ${DIFF_LABEL[difficulty]}` : ''}</span>
-                <span className="px-2 py-0.5 rounded-full bg-white/8 text-slate-300">{track.name}</span>
+                <span className="px-2 py-0.5 rounded-full bg-white/8 text-slate-300">{zoneName ?? track.name}</span>
               </div>
             </div>
             <ChevronRight className="w-5 h-5 text-slate-500 group-hover:text-[#2EE6D6] transition-colors" />

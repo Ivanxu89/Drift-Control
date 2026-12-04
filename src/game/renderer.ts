@@ -1,5 +1,6 @@
 import { drawFreeRoamGround } from './cityRenderer';
 import { getCarEntry } from './catalog';
+import { drawBodyKitOver, drawBodyKitUnder } from './bodyKit';
 import { getNpcSprite, getTexture, getTintedCarSprite, NpcSpriteId, SPRITE_HAS_WING } from './carSprites';
 import {
   Building25D,
@@ -536,7 +537,9 @@ export function drawCar25D(
         ctx.restore();
       });
     }
+    drawBodyKitUnder(ctx, custom, drawW, drawL);
     ctx.drawImage(sprite, -drawW / 2, -drawL / 2, drawW, drawL);
+    drawBodyKitOver(ctx, custom, drawW, drawL);
 
     // Extra GT wing on sprites that ship without one
     if (custom.spoiler === 'gt' && !SPRITE_HAS_WING[opts.carId]) {

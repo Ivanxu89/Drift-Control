@@ -10,11 +10,11 @@ import { createTouchInput, detectTouchDevice, enterMobileFullscreen, TouchInput 
 import { TrackSelectModal } from './components/TrackSelectModal';
 import { music, soundFX } from './game/audio';
 import { loadSaveState, persistSaveState } from './game/storage';
-import { getTrackById } from './game/tracks';
+import { FREE_ROAM_ZONES, getFreeRoamTrack, getTrackById } from './game/tracks';
 import {
   CarBodyId,
   CarCustomization,
-  FreeRoamDifficulty,
+  FreeRoamDifficulty, FreeRoamZoneId,
   GameMode,
   GameScreen,
   HudSnapshot,
@@ -290,6 +290,14 @@ export default function App() {
     [updateSave]
   );
 
+  const handleSelectZone = useCallback(
+    (freeroamZone: FreeRoamZoneId) => {
+      soundFX.click();
+      updateSave((prev) => ({ ...prev, freeroamZone }));
+    },
+    [updateSave]
+  );
+
   const handleSelectDifficulty = useCallback(
     (freeroamDifficulty: FreeRoamDifficulty) => {
       soundFX.click();
@@ -325,7 +333,8 @@ export default function App() {
     music.setDucked(screen === 'PAUSED');
   }, [screen, overlayModal]);
 
-  const activeTrack = getTrackById(save.selectedTrack);
+  const activeTrack =
+    save.selectedMode === 'freeroam' ? getFreeRoamTrack(save.freeroamZone) : getTrackById(save.selectedTrack);
   const activeCustom = save.customizations[save.selectedCar];
 
   return (
@@ -355,6 +364,7 @@ export default function App() {
           selectedCar={save.selectedCar}
           custom={activeCustom}
           selectedTrack={save.selectedTrack}
+          zoneName={save.selectedMode === 'freeroam' ? FREE_ROAM_ZONES.find((z) => z.id === save.freeroamZone)?.name : undefined}
           selectedMode={save.selectedMode}
           difficulty={save.freeroamDifficulty}
           muted={save.muted}
@@ -460,6 +470,7 @@ export default function App() {
           onSelectTrack={handleSelectTrack}
           onSelectMode={handleSelectMode}
           onSelectDifficulty={handleSelectDifficulty}
+          onSelectZone={handleSelectZone}
           onClose={() => {
             soundFX.click();
             setOverlayModal('none');

@@ -50,45 +50,72 @@ function Shields({ lives, maxLives, className = '' }: { lives: number; maxLives:
   );
 }
 
-/** Free-roam minimap: streets, parks, roundabouts and the mountain pass, in the given box */
+/** Free-roam minimap: town streets, parks, roundabouts, outside roads, villages, lakes and sea */
 export function CityMinimap({ track, ox, oy, w, h }: { track: TrackData; ox: number; oy: number; w: number; h: number }) {
   const g = track.cityGrid;
+  const o = g.outside;
   const b = g.bounds;
   const bw = Math.max(1, b.maxX - b.minX);
   const bh = Math.max(1, b.maxY - b.minY);
   const X = (x: number) => ((x - b.minX) / bw) * w + ox;
   const Y = (y: number) => ((y - b.minY) / bh) * h + oy;
   const cb = g.cityBounds;
-  const mtn = g.mountain.points
-    .filter((_, i) => i % 6 === 0)
-    .map((p) => `${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`)
-    .join(' ');
+  const small = g.zone !== 'ciudad';
+  const terrainFill = o.terrain === 'farmland' ? 'rgba(132,160,64,0.16)' : o.terrain === 'coast' ? 'rgba(180,160,110,0.12)' : 'rgba(74,124,64,0.18)';
+  const roadColor = (k: string) => (k === 'mountain' ? 'rgba(250,204,21,0.6)' : k === 'coastal' ? 'rgba(125,211,252,0.65)' : 'rgba(253,230,138,0.55)');
   return (
     <g>
-      <rect x={X(g.mountain.region.minX)} y={Y(g.mountain.region.minY)} width={X(g.mountain.region.maxX) - X(g.mountain.region.minX)} height={Y(g.mountain.region.maxY) - Y(g.mountain.region.minY)} fill="rgba(74,124,64,0.18)" />
-      {g.zones.map((z, i) => (
-        <rect
-          key={i}
-          x={X(z.x - z.w / 2)}
-          y={Y(z.y - z.d / 2)}
-          width={(z.w / bw) * w}
-          height={(z.d / bh) * h}
-          fill={z.kind === 'park' ? 'rgba(74,222,128,0.35)' : z.kind === 'parking' ? 'rgba(96,165,250,0.3)' : 'rgba(255,255,255,0.15)'}
+      <rect x={X(o.region.minX)} y={Y(o.region.minY)} width={X(o.region.maxX) - X(o.region.minX)} height={Y(o.region.maxY) - Y(o.region.minY)} fill={terrainFill} />
+      {o.sea && (
+        <polygon
+          points={o.sea.filter((_, i) => i % 4 === 0 || i >= o.sea!.length - 2).map((p) => `${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' ')}
+          fill="rgba(56,140,200,0.35)"
         />
+      )}
+      {o.lakes.map((l, i) => (
+        <ellipse key={`l${i}`} cx={X(l.x)} cy={Y(l.y)} rx={(l.rx / bw) * w} ry={(l.ry / bh) * h} fill="rgba(56,140,200,0.45)" />
       ))}
+      <rect x={X(cb.minX)} y={Y(cb.minY)} width={X(cb.maxX) - X(cb.minX)} height={Y(cb.maxY) - Y(cb.minY)} fill="rgba(255,255,255,0.08)" />
+      {!small &&
+        g.zones.map((z, i) => (
+          <rect
+            key={i}
+            x={X(z.x - z.w / 2)}
+            y={Y(z.y - z.d / 2)}
+            width={(z.w / bw) * w}
+            height={(z.d / bh) * h}
+            fill={z.kind === 'park' ? 'rgba(74,222,128,0.35)' : z.kind === 'parking' ? 'rgba(96,165,250,0.3)' : 'rgba(255,255,255,0.15)'}
+          />
+        ))}
       {g.streetCoords.map((c, idx) => {
-        const sw = g.streetKinds[idx] === 'boulevard' ? 1.5 : g.streetKinds[idx] === 'avenue' ? 1.1 : 0.7;
+        const sw = small ? 0.5 : g.streetKinds[idx] === 'boulevard' ? 1.5 : g.streetKinds[idx] === 'avenue' ? 1.1 : 0.7;
         return (
           <g key={idx}>
-            <line x1={X(cb.minX)} y1={Y(c)} x2={X(cb.maxX)} y2={Y(c)} stroke="rgba(255,255,255,0.2)" strokeWidth={sw} />
-            <line x1={X(c)} y1={Y(cb.minY)} x2={X(c)} y2={Y(cb.maxY)} stroke="rgba(255,255,255,0.2)" strokeWidth={sw} />
+            <line x1={X(cb.minX)} y1={Y(c)} x2={X(cb.maxX)} y2={Y(c)} stroke="rgba(255,255,255,0.28)" strokeWidth={sw} />
+            <line x1={X(c)} y1={Y(cb.minY)} x2={X(c)} y2={Y(cb.maxY)} stroke="rgba(255,255,255,0.28)" strokeWidth={sw} />
           </g>
         );
       })}
-      <polyline points={mtn} fill="none" stroke="rgba(250,204,21,0.55)" strokeWidth="1.3" strokeLinejoin="round" />
-      {g.roundabouts.map((r, i) => (
-        <circle key={i} cx={X(r.x)} cy={Y(r.y)} r={1.6} fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.8" />
+      {o.roads.map((rd, i) => (
+        <polyline
+          key={`r${i}`}
+          points={rd.points
+            .filter((_, k) => k % 8 === 0 || k === rd.points.length - 1)
+            .map((p) => `${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`)
+            .join(' ')}
+          fill="none"
+          stroke={roadColor(rd.kind)}
+          strokeWidth={small ? 1 : 1.3}
+          strokeLinejoin="round"
+        />
       ))}
+      {o.villages.map((v, i) => (
+        <circle key={`v${i}`} cx={X(v.x)} cy={Y(v.y)} r={1.8} fill="rgba(253,230,138,0.85)" />
+      ))}
+      {!small &&
+        g.roundabouts.map((r, i) => (
+          <circle key={i} cx={X(r.x)} cy={Y(r.y)} r={1.6} fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.8" />
+        ))}
     </g>
   );
 }
