@@ -1,4 +1,14 @@
-import { CarBodyId, CarCatalogEntry, RimStyle, SpoilerStyle, VinylStyle } from './types';
+import {
+  CarBodyId,
+  CarCatalogEntry,
+  DecalStyle,
+  FrontAeroStyle,
+  IntakeStyle,
+  RimStyle,
+  SpoilerStyle,
+  VinylStyle,
+  WidebodyStyle,
+} from './types';
 
 export const CAR_CATALOG: CarCatalogEntry[] = [
   {
@@ -265,6 +275,36 @@ export const RIM_OPTIONS: Array<{ id: RimStyle; label: string; price: number }> 
   { id: 'classic', label: 'Clásicas', price: 0 },
   { id: 'spokes', label: 'Multirradio', price: 65 },
   { id: 'turbo', label: 'Turbina Pro', price: 120 },
+];
+
+export const WIDEBODY_OPTIONS: Array<{ id: WidebodyStyle; label: string; price: number }> = [
+  { id: 'stock', label: 'De Serie', price: 0 },
+  { id: 'street', label: 'Kit Street', price: 120 },
+  { id: 'overfender', label: 'Over-Fender', price: 220 },
+];
+
+export const FRONT_AERO_OPTIONS: Array<{ id: FrontAeroStyle; label: string; price: number }> = [
+  { id: 'stock', label: 'De Serie', price: 0 },
+  { id: 'lip', label: 'Labio Carbono', price: 70 },
+  { id: 'canards', label: 'Canards', price: 110 },
+  { id: 'splitter', label: 'Splitter GT', price: 160 },
+];
+
+export const INTAKE_OPTIONS: Array<{ id: IntakeStyle; label: string; price: number }> = [
+  { id: 'stock', label: 'De Serie', price: 0 },
+  { id: 'scoop', label: 'Toma en Capó', price: 90 },
+  { id: 'naca', label: 'Conductos NACA', price: 110 },
+  { id: 'louvers', label: 'Rejillas Aleta', price: 130 },
+];
+
+export const DECAL_OPTIONS: Array<{ id: DecalStyle; label: string; jp: string; price: number }> = [
+  { id: 'none', label: 'Sin pegatinas', jp: 'なし', price: 0 },
+  { id: 'hinomaru', label: 'Hinomaru', jp: '日の丸', price: 60 },
+  { id: 'wakaba', label: 'Wakaba', jp: '若葉', price: 60 },
+  { id: 'banner', label: 'Parasol Drift', jp: 'ドリフト魂', price: 90 },
+  { id: 'touge', label: 'Rey del Puerto', jp: '峠', price: 110 },
+  { id: 'sakura', label: 'Sakura', jp: '桜', price: 130 },
+  { id: 'katana', label: 'Katana', jp: '刀', price: 150 },
 ];
 
 export const UPGRADE_TIERS: Array<{

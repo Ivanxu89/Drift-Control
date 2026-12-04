@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Coins, Lock, Palette, Sparkles, Wrench, X } from 'lucide-react';
 import {
   CAR_CATALOG,
+  DECAL_OPTIONS,
+  FRONT_AERO_OPTIONS,
+  INTAKE_OPTIONS,
   NEON_OPTIONS,
   PAINT_SWATCHES,
   RIM_OPTIONS,
@@ -9,6 +12,7 @@ import {
   UPGRADE_TIERS,
   VINYL_COLORS,
   VINYL_OPTIONS,
+  WIDEBODY_OPTIONS,
 } from '../game/catalog';
 import { drawCar25D } from '../game/renderer';
 import { CarBodyId, CarCustomization, SaveState } from '../game/types';
@@ -47,6 +51,30 @@ export function GarageModal({
 
   const car = CAR_CATALOG.find((c) => c.id === inspectCarId) ?? CAR_CATALOG[0];
   const custom = save.customizations[inspectCarId];
+
+  // Try-on: parts picked in the garage are previewed on the car until "Equipar" buys/applies them
+  type DraftEntry = { key: string; price: number; patch: Partial<CarCustomization> };
+  const [draft, setDraft] = useState<Record<string, DraftEntry>>({});
+  useEffect(() => setDraft({}), [inspectCarId]);
+  const shown = useMemo<CarCustomization>(
+    () => Object.values(draft).reduce<CarCustomization>((acc, d) => ({ ...acc, ...d.patch }), custom),
+    [custom, draft]
+  );
+  const pendingCost = Object.values(draft).reduce((sum, d) => sum + d.price, 0);
+  const pendingCount = Object.keys(draft).length;
+  const tryOn = (_carId: CarBodyId, key: string, price: number, patch: Partial<CarCustomization>) => {
+    const field = Object.keys(patch)[0] as keyof CarCustomization;
+    setDraft((prev) => {
+      const next = { ...prev };
+      if (price === 0 && custom[field] === patch[field]) delete next[field];
+      else next[field] = { key, price, patch };
+      return next;
+    });
+  };
+  const equipDraft = () => {
+    for (const d of Object.values(draft)) onPurchaseOrApplyCosmetic(inspectCarId, d.key, d.price, d.patch);
+    setDraft({});
+  };
   const isUnlocked = save.unlockedCars.includes(inspectCarId);
   const isSelected = save.selectedCar === inspectCarId;
 
@@ -100,7 +128,7 @@ export function GarageModal({
       // Turntable spotlight & neon ring
       const cx = w / 2;
       const cy = h / 2;
-      const ringColor = custom.neonColor !== 'none' ? custom.neonColor : '#2EE6D6';
+      const ringColor = shown.neonColor !== 'none' ? shown.neonColor : '#2EE6D6';
       const glow = ctx.createRadialGradient(cx, cy, 12, cx, cy, 125);
       glow.addColorStop(0, ringColor + '2B');
       glow.addColorStop(1, 'rgba(34,42,46,0)');
@@ -129,7 +157,7 @@ export function GarageModal({
         yaw,
         scale: 3.3,
         carId: inspectCarId,
-        custom,
+        custom: shown,
         steer: Math.sin(t * 1.1) * 0.35,
         turboActive: false,
         headlights: true,
@@ -141,7 +169,7 @@ export function GarageModal({
 
     rafId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafId);
-  }, [inspectCarId, custom]);
+  }, [inspectCarId, shown]);
 
   const hasCosmetic = (type: string, value: string, price: number) => {
     if (price === 0) return true;
@@ -264,6 +292,38 @@ export function GarageModal({
 
             {/* Unlock / Equip / Race CTA */}
             <div className="flex flex-col gap-2.5">
+              {pendingCount > 0 && (
+                <button
+                  type="button"
+                  disabled={!isUnlocked || save.coins < pendingCost}
+                  onClick={equipDraft}
+                  className={`w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-display text-lg font-bold tracking-wide transition-colors duration-150 min-h-[48px] ${
+                    isUnlocked && save.coins >= pendingCost
+                      ? 'bg-gradient-to-r from-[#2EE6D6] to-[#7CFFB2] text-[#0B0711] cursor-pointer'
+                      : 'bg-white/10 text-slate-500 cursor-not-allowed'
+                  }`}
+                >
+                  <Check className="w-5 h-5" />
+                  <span className="tabular-nums">
+                    {!isUnlocked
+                      ? 'Desbloquea el coche para equipar'
+                      : save.coins < pendingCost
+                      ? `Equipar · te faltan ${pendingCost - save.coins} monedas`
+                      : pendingCost > 0
+                      ? `Equipar · ${pendingCost} monedas`
+                      : 'Equipar'}
+                  </span>
+                </button>
+              )}
+              {pendingCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setDraft({})}
+                  className="text-xs text-slate-400 hover:text-slate-200 underline underline-offset-2 cursor-pointer"
+                >
+                  Descartar cambios de prueba
+                </button>
+              )}
               {!isUnlocked ? (
                 <button
                   type="button"
@@ -300,6 +360,7 @@ export function GarageModal({
                     type="button"
                     onClick={() => {
                       if (!isSelected) onSelectCar(car.id);
+                      setDraft({});
                       onRaceNow();
                     }}
                     className="px-4 py-3 rounded-xl btn-primary font-display text-lg font-bold tracking-wide transition-colors duration-150 cursor-pointer min-h-[46px]"
@@ -343,7 +404,7 @@ export function GarageModal({
 
             {!isUnlocked && (
               <div className="px-4 py-3 rounded-xl bg-[#211631] border border-[#FF2E88]/30 text-xs text-slate-300">
-                Desbloquea este coche para aplicar y guardar sus modificaciones en carrera. Puedes previsualizar cualquier combinación ahora.
+                Desbloquea este coche para equipar sus modificaciones. Puedes probar cualquier pieza ahora: se verá en el coche.
               </div>
             )}
 
@@ -354,21 +415,19 @@ export function GarageModal({
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-semibold text-slate-300">Pintura de carrocería</span>
                     <span className="text-xs text-slate-400">
-                      {PAINT_SWATCHES.find((p) => p.color === custom.paintColor)?.name ?? 'Personalizada'}
+                      {PAINT_SWATCHES.find((p) => p.color === shown.paintColor)?.name ?? 'Personalizada'}
                     </span>
                   </div>
                   <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
                     {PAINT_SWATCHES.map((sw) => {
                       const owned = hasCosmetic('paint', sw.color, sw.price);
-                      const active = custom.paintColor === sw.color;
-                      const canAfford = save.coins >= sw.price;
+                      const active = shown.paintColor === sw.color;
                       return (
                         <button
                           key={sw.color}
                           type="button"
-                          disabled={!isUnlocked || (!owned && !canAfford)}
-                          onClick={() =>
-                            onPurchaseOrApplyCosmetic(
+                                                    onClick={() =>
+                            tryOn(
                               inspectCarId,
                               `${inspectCarId}:paint:${sw.color}`,
                               owned ? 0 : sw.price,
@@ -380,7 +439,7 @@ export function GarageModal({
                             active
                               ? 'border-[#2EE6D6] bg-[#241835]'
                               : 'border-white/10 bg-[#1B1228] hover:border-white/25'
-                          } ${!isUnlocked || (!owned && !canAfford) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                          } ${!owned ? 'opacity-70' : ''} cursor-pointer`}
                         >
                           <span
                             className="w-7 h-7 rounded-md border border-black/40"
@@ -402,15 +461,13 @@ export function GarageModal({
                     <div className="grid grid-cols-2 gap-2">
                       {VINYL_OPTIONS.map((v) => {
                         const owned = hasCosmetic('vinyl', v.id, v.price);
-                        const active = custom.vinyl === v.id;
-                        const canAfford = save.coins >= v.price;
+                        const active = shown.vinyl === v.id;
                         return (
                           <button
                             key={v.id}
                             type="button"
-                            disabled={!isUnlocked || (!owned && !canAfford)}
-                            onClick={() =>
-                              onPurchaseOrApplyCosmetic(
+                                                        onClick={() =>
+                              tryOn(
                                 inspectCarId,
                                 `${inspectCarId}:vinyl:${v.id}`,
                                 owned ? 0 : v.price,
@@ -421,7 +478,7 @@ export function GarageModal({
                               active
                                 ? 'border-[#2EE6D6] bg-[#241835] text-white'
                                 : 'border-white/10 bg-[#1B1228] text-slate-300 hover:border-white/25'
-                            } ${!isUnlocked || (!owned && !canAfford) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                            } ${!owned ? 'opacity-70' : ''} cursor-pointer`}
                           >
                             <span className="truncate">{v.label}</span>
                             <span className="text-[11px] text-[#FF2E88] tabular-nums ml-1">
@@ -437,19 +494,18 @@ export function GarageModal({
                     <span className="block text-xs font-semibold text-slate-300 mb-2">Color del vinilo</span>
                     <div className="flex items-center gap-2">
                       {VINYL_COLORS.map((vc) => {
-                        const active = custom.vinylColor === vc.color;
+                        const active = shown.vinylColor === vc.color;
                         return (
                           <button
                             key={vc.color}
                             type="button"
-                            disabled={!isUnlocked}
-                            onClick={() =>
-                              onPurchaseOrApplyCosmetic(inspectCarId, '', 0, { vinylColor: vc.color })
+                                                        onClick={() =>
+                              tryOn(inspectCarId, '', 0, { vinylColor: vc.color })
                             }
                             title={vc.name}
                             className={`w-10 h-10 rounded-lg border transition-colors duration-150 flex items-center justify-center ${
                               active ? 'border-[#2EE6D6] scale-105' : 'border-white/15'
-                            } ${!isUnlocked ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                            } cursor-pointer`}
                             style={{ backgroundColor: vc.color }}
                           />
                         );
@@ -467,15 +523,13 @@ export function GarageModal({
                   <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                     {NEON_OPTIONS.map((neo) => {
                       const owned = hasCosmetic('neon', neo.id, neo.price);
-                      const active = custom.neonColor === neo.id;
-                      const canAfford = save.coins >= neo.price;
+                      const active = shown.neonColor === neo.id;
                       return (
                         <button
                           key={neo.id}
                           type="button"
-                          disabled={!isUnlocked || (!owned && !canAfford)}
-                          onClick={() =>
-                            onPurchaseOrApplyCosmetic(
+                                                    onClick={() =>
+                            tryOn(
                               inspectCarId,
                               `${inspectCarId}:neon:${neo.id}`,
                               owned ? 0 : neo.price,
@@ -486,7 +540,7 @@ export function GarageModal({
                             active
                               ? 'border-[#2EE6D6] bg-[#241835] text-white'
                               : 'border-white/10 bg-[#1B1228] text-slate-300 hover:border-white/25'
-                          } ${!isUnlocked || (!owned && !canAfford) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                          } ${!owned ? 'opacity-70' : ''} cursor-pointer`}
                         >
                           <span
                             className="w-6 h-2 rounded-full border border-white/20"
@@ -511,15 +565,13 @@ export function GarageModal({
                     <div className="grid grid-cols-3 gap-2">
                       {SPOILER_OPTIONS.map((sp) => {
                         const owned = hasCosmetic('spoiler', sp.id, sp.price);
-                        const active = custom.spoiler === sp.id;
-                        const canAfford = save.coins >= sp.price;
+                        const active = shown.spoiler === sp.id;
                         return (
                           <button
                             key={sp.id}
                             type="button"
-                            disabled={!isUnlocked || (!owned && !canAfford)}
-                            onClick={() =>
-                              onPurchaseOrApplyCosmetic(
+                                                        onClick={() =>
+                              tryOn(
                                 inspectCarId,
                                 `${inspectCarId}:spoiler:${sp.id}`,
                                 owned ? 0 : sp.price,
@@ -530,7 +582,7 @@ export function GarageModal({
                               active
                                 ? 'border-[#2EE6D6] bg-[#241835] text-white'
                                 : 'border-white/10 bg-[#1B1228] text-slate-300 hover:border-white/25'
-                            } ${!isUnlocked || (!owned && !canAfford) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                            } ${!owned ? 'opacity-70' : ''} cursor-pointer`}
                           >
                             <span className="font-medium truncate">{sp.label}</span>
                             <span className="text-[10px] text-[#FF2E88] tabular-nums">
@@ -547,15 +599,13 @@ export function GarageModal({
                     <div className="grid grid-cols-3 gap-2">
                       {RIM_OPTIONS.map((rm) => {
                         const owned = hasCosmetic('rims', rm.id, rm.price);
-                        const active = custom.rims === rm.id;
-                        const canAfford = save.coins >= rm.price;
+                        const active = shown.rims === rm.id;
                         return (
                           <button
                             key={rm.id}
                             type="button"
-                            disabled={!isUnlocked || (!owned && !canAfford)}
-                            onClick={() =>
-                              onPurchaseOrApplyCosmetic(
+                                                        onClick={() =>
+                              tryOn(
                                 inspectCarId,
                                 `${inspectCarId}:rims:${rm.id}`,
                                 owned ? 0 : rm.price,
@@ -566,7 +616,7 @@ export function GarageModal({
                               active
                                 ? 'border-[#2EE6D6] bg-[#241835] text-white'
                                 : 'border-white/10 bg-[#1B1228] text-slate-300 hover:border-white/25'
-                            } ${!isUnlocked || (!owned && !canAfford) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                            } ${!owned ? 'opacity-70' : ''} cursor-pointer`}
                           >
                             <span className="font-medium truncate">{rm.label}</span>
                             <span className="text-[10px] text-[#FF2E88] tabular-nums">
@@ -578,6 +628,66 @@ export function GarageModal({
                     </div>
                   </div>
                 </div>
+
+                {/* Body kit: widebody, front aero, intakes */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <PartGrid
+                    title="Ensanchamiento"
+                    options={WIDEBODY_OPTIONS}
+                    current={shown.widebody ?? 'stock'}
+                    cols="grid-cols-3"
+                    isUnlocked={isUnlocked}
+                    coins={save.coins}
+                    owns={(id, price) => hasCosmetic('widebody', id, price)}
+                    onPick={(id, price) =>
+                      tryOn(inspectCarId, `${inspectCarId}:widebody:${id}`, price, {
+                        widebody: id as CarCustomization['widebody'],
+                      })
+                    }
+                  />
+                  <PartGrid
+                    title="Spoiler delantero"
+                    options={FRONT_AERO_OPTIONS}
+                    current={shown.frontAero ?? 'stock'}
+                    cols="grid-cols-2 sm:grid-cols-4"
+                    isUnlocked={isUnlocked}
+                    coins={save.coins}
+                    owns={(id, price) => hasCosmetic('frontAero', id, price)}
+                    onPick={(id, price) =>
+                      tryOn(inspectCarId, `${inspectCarId}:frontAero:${id}`, price, {
+                        frontAero: id as CarCustomization['frontAero'],
+                      })
+                    }
+                  />
+                </div>
+                <PartGrid
+                  title="Entradas de aire"
+                  options={INTAKE_OPTIONS}
+                  current={shown.intake ?? 'stock'}
+                  cols="grid-cols-2 sm:grid-cols-4"
+                  isUnlocked={isUnlocked}
+                  coins={save.coins}
+                  owns={(id, price) => hasCosmetic('intake', id, price)}
+                  onPick={(id, price) =>
+                    tryOn(inspectCarId, `${inspectCarId}:intake:${id}`, price, {
+                      intake: id as CarCustomization['intake'],
+                    })
+                  }
+                />
+                <PartGrid
+                  title="Pegatinas JDM (usan el color del vinilo)"
+                  options={DECAL_OPTIONS}
+                  current={shown.decal ?? 'none'}
+                  cols="grid-cols-3 sm:grid-cols-4 lg:grid-cols-7"
+                  isUnlocked={isUnlocked}
+                  coins={save.coins}
+                  owns={(id, price) => hasCosmetic('decal', id, price)}
+                  onPick={(id, price) =>
+                    tryOn(inspectCarId, `${inspectCarId}:decal:${id}`, price, {
+                      decal: id as CarCustomization['decal'],
+                    })
+                  }
+                />
               </div>
             ) : (
               <div className="space-y-3">
@@ -631,6 +741,65 @@ export function GarageModal({
             )}
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+interface PartOption {
+  id: string;
+  label: string;
+  price: number;
+  jp?: string;
+}
+
+/** Generic grid of buyable / equippable body-kit parts */
+function PartGrid({
+  title,
+  options,
+  current,
+  cols,
+  isUnlocked,
+  coins,
+  owns,
+  onPick,
+}: {
+  title: string;
+  options: PartOption[];
+  current: string;
+  cols: string;
+  isUnlocked: boolean;
+  coins: number;
+  owns: (id: string, price: number) => boolean;
+  onPick: (id: string, price: number) => void;
+}) {
+  return (
+    <div>
+      <span className="block text-xs font-semibold text-slate-300 mb-2">{title}</span>
+      <div className={`grid ${cols} gap-2`}>
+        {options.map((op) => {
+          const owned = owns(op.id, op.price);
+          const active = current === op.id;
+          const blocked = !isUnlocked || (!owned && coins < op.price);
+          return (
+            <button
+              key={op.id}
+              type="button"
+              onClick={() => onPick(op.id, owned ? 0 : op.price)}
+              className={`flex flex-col items-center justify-center px-2 py-2.5 rounded-lg border text-xs transition-colors duration-150 ${
+                active
+                  ? 'border-[#2EE6D6] bg-[#241835] text-white'
+                  : 'border-white/10 bg-[#1B1228] text-slate-300 hover:border-white/25'
+              } ${blocked ? 'opacity-70' : ''} cursor-pointer`}
+            >
+              {op.jp && <span className="font-jp text-[11px] text-[#FF2E88] leading-none mb-1">{op.jp}</span>}
+              <span className="font-medium truncate max-w-full">{op.label}</span>
+              <span className="text-[10px] text-[#FF2E88] tabular-nums">
+                {owned ? (active ? 'Equipado' : 'Listo') : `${op.price} m.`}
+              </span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

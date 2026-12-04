@@ -1,5 +1,5 @@
 import { parkingLayout } from './city';
-import { TrackData } from './types';
+import { TrackData, TrackPoint } from './types';
 
 type Proj = (w: number) => number;
 
@@ -18,202 +18,473 @@ interface GroundArgs {
 const visible = (a: GroundArgs, x0: number, y0: number, x1: number, y1: number, m = 120) =>
   !(a.toX(x1) < -m || a.toX(x0) > a.width + m || a.toY(y1) < -m || a.toY(y0) > a.height + m);
 
-/** Mountain terrain: dark forest ground with topographic contour rings */
-function drawMountainTerrain(a: GroundArgs) {
-  const { ctx, track, scale, toX, toY } = a;
-  const m = track.cityGrid.mountain;
-  const r = m.region;
+/** Terrain outside the town: forest, farmland or coast, with lakes, sea, beach and piers */
+function drawOutsideTerrain(a: GroundArgs) {
+  const { ctx, track, scale, toX, toY, time } = a;
+  const grid = track.cityGrid;
+  const o = grid.outside;
+  const r = o.region;
   if (!visible(a, r.minX, r.minY, r.maxX, r.maxY, 0)) return;
-  const x0 = toX(r.minX);
-  const y0 = toY(r.minY);
-  const w = (r.maxX - r.minX) * scale;
-  const h = (r.maxY - r.minY) * scale;
-  const g = ctx.createLinearGradient(x0, 0, x0 + w, 0);
-  g.addColorStop(0, '#1A241C');
-  g.addColorStop(0.5, '#1F2B20');
-  g.addColorStop(1, '#151D17');
-  ctx.fillStyle = g;
-  ctx.fillRect(x0, y0, w, h);
-  // edge where the city ends: retaining wall
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  ctx.fillRect(x0 - 6 * scale, y0, 12 * scale, h);
+  const cb = grid.cityBounds;
+  const base = o.terrain === 'farmland' ? '#222B1B' : o.terrain === 'coast' ? '#26291F' : '#1A241C';
+  ctx.fillStyle = base;
+  ctx.beginPath();
+  ctx.rect(toX(r.minX), toY(r.minY), (r.maxX - r.minX) * scale, (r.maxY - r.minY) * scale);
+  const townInside = cb.minX > r.minX && cb.maxX < r.maxX && cb.minY > r.minY && cb.maxY < r.maxY;
+  if (townInside) ctx.rect(toX(cb.minX), toY(cb.minY), (cb.maxX - cb.minX) * scale, (cb.maxY - cb.minY) * scale);
+  ctx.fill('evenodd');
+  if (grid.zone === 'ciudad') {
+    // edge where the city ends: retaining wall
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(toX(r.minX) - 6 * scale, toY(r.minY), 12 * scale, (r.maxY - r.minY) * scale);
+  }
 
+  // Farmland patchwork
+  for (const f of o.fields) {
+    if (!visible(a, f.x - f.w, f.y - f.d, f.x + f.w, f.y + f.d)) continue;
+    ctx.save();
+    ctx.translate(toX(f.x), toY(f.y));
+    ctx.rotate(f.angle);
+    ctx.fillStyle = f.color;
+    ctx.fillRect((-f.w / 2) * scale, (-f.d / 2) * scale, f.w * scale, f.d * scale);
+    ctx.strokeStyle = f.stripe;
+    ctx.lineWidth = 7 * scale;
+    ctx.beginPath();
+    for (let y = -f.d / 2 + 16; y < f.d / 2 - 8; y += 26) {
+      ctx.moveTo((-f.w / 2 + 10) * scale, y * scale);
+      ctx.lineTo((f.w / 2 - 10) * scale, y * scale);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    ctx.lineWidth = 3 * scale;
+    ctx.strokeRect((-f.w / 2) * scale, (-f.d / 2) * scale, f.w * scale, f.d * scale);
+    ctx.restore();
+  }
+
+  // Mountain contour rings
   ctx.lineWidth = 1.6 * scale;
-  for (const pk of m.peaks) {
+  for (const pk of o.peaks) {
     if (!visible(a, pk.x - pk.rx, pk.y - pk.ry, pk.x + pk.rx, pk.y + pk.ry)) continue;
     for (let k = 1; k <= 6; k++) {
       const f = k / 6;
       ctx.strokeStyle = `rgba(163, 230, 53, ${0.05 + (1 - f) * 0.08})`;
-      ctx.fillStyle = `rgba(80, 100, 70, ${0.06})`;
+      ctx.fillStyle = 'rgba(80, 100, 70, 0.06)';
       ctx.beginPath();
       ctx.ellipse(toX(pk.x), toY(pk.y), pk.rx * f * scale, pk.ry * f * scale, 0.2 * k, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
   }
-}
 
-function traceMountain(a: GroundArgs, off = 0) {
-  const { ctx, track, toX, toY } = a;
-  const pts = track.cityGrid.mountain.points;
-  ctx.beginPath();
-  for (let i = 0; i < pts.length; i++) {
-    const sx = toX(pts[i].x);
-    const sy = toY(pts[i].y) + off;
-    if (i === 0) ctx.moveTo(sx, sy);
-    else ctx.lineTo(sx, sy);
-  }
-}
-
-function drawMountainRoad(a: GroundArgs) {
-  const { ctx, track, scale, toX, toY } = a;
-  const m = track.cityGrid.mountain;
-  const r = m.region;
-  if (!visible(a, r.minX - 200, r.minY, r.maxX, r.maxY, 0)) return;
-  const rw = m.width * scale;
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-
-  // gravel shoulder + guardrail
-  traceMountain(a, 3 * scale);
-  ctx.strokeStyle = 'rgba(0,0,0,0.55)';
-  ctx.lineWidth = rw + 34 * scale;
-  ctx.stroke();
-  traceMountain(a);
-  ctx.strokeStyle = '#4B4F47';
-  ctx.lineWidth = rw + 26 * scale;
-  ctx.stroke();
-  ctx.setLineDash([3 * scale, 9 * scale]);
-  ctx.strokeStyle = '#CBD5E1';
-  ctx.lineWidth = rw + 22 * scale;
-  ctx.stroke();
-  ctx.setLineDash([]);
-  traceMountain(a);
-  ctx.strokeStyle = '#2B2F2A';
-  ctx.lineWidth = rw + 14 * scale;
-  ctx.stroke();
-
-  // asphalt
-  traceMountain(a);
-  ctx.strokeStyle = a.asphalt ?? track.theme.road;
-  ctx.lineWidth = rw;
-  ctx.stroke();
-
-  // white edge lines
-  traceMountain(a);
-  ctx.strokeStyle = 'rgba(241,245,249,0.75)';
-  ctx.lineWidth = rw - 10 * scale;
-  ctx.stroke();
-  traceMountain(a);
-  ctx.strokeStyle = a.asphalt ?? track.theme.road;
-  ctx.lineWidth = rw - 14 * scale;
-  ctx.stroke();
-
-  // double yellow centre line
-  ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
-  ctx.lineWidth = 2 * scale;
-  for (const o of [-3, 3]) {
-    const pts = m.points;
+  // Lakes
+  for (const l of o.lakes) {
+    if (!visible(a, l.x - l.rx - 60, l.y - l.rx - 60, l.x + l.rx + 60, l.y + l.rx + 60)) continue;
+    const cx = toX(l.x);
+    const cy = toY(l.y);
+    ctx.fillStyle = '#3B3A2C';
     ctx.beginPath();
-    for (let i = 0; i < pts.length; i++) {
-      const p = pts[i];
-      const sx = toX(p.x + Math.cos(p.heading) * o);
-      const sy = toY(p.y + Math.sin(p.heading) * o);
-      if (i === 0) ctx.moveTo(sx, sy);
-      else ctx.lineTo(sx, sy);
+    ctx.ellipse(cx, cy, (l.rx + 26) * scale, (l.ry + 26) * scale, l.rot, 0, Math.PI * 2);
+    ctx.fill();
+    const g = ctx.createRadialGradient(cx, cy, 10, cx, cy, l.rx * scale);
+    g.addColorStop(0, '#0C3448');
+    g.addColorStop(1, '#0F2633');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, l.rx * scale, l.ry * scale, l.rot, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(148, 210, 240, 0.18)';
+    ctx.lineWidth = 2 * scale;
+    for (let k = 0; k < 3; k++) {
+      const f = 0.35 + ((time * 0.08 + k / 3) % 1) * 0.6;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, l.rx * f * scale, l.ry * f * scale, l.rot, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  // Sea, beach and foam (coast)
+  if (o.sea && o.beach) {
+    const poly = (pts: Array<{ x: number; y: number }>) => {
+      ctx.beginPath();
+      pts.forEach((p, i) => (i === 0 ? ctx.moveTo(toX(p.x), toY(p.y)) : ctx.lineTo(toX(p.x), toY(p.y))));
+      ctx.closePath();
+    };
+    ctx.fillStyle = '#6A5D41';
+    poly(o.beach);
+    ctx.fill();
+    const sg = ctx.createLinearGradient(0, toY(r.maxY - 2800), 0, toY(r.maxY));
+    sg.addColorStop(0, '#0E3346');
+    sg.addColorStop(1, '#061823');
+    ctx.fillStyle = sg;
+    poly(o.sea);
+    ctx.fill();
+    // moving foam lines along the shore
+    const shore = o.sea.slice(0, o.sea.length - 2);
+    for (let k = 0; k < 3; k++) {
+      const off = 10 + ((time * 14 + k * 22) % 66);
+      ctx.strokeStyle = `rgba(226, 244, 255, ${0.35 - k * 0.1})`;
+      ctx.lineWidth = (3 - k * 0.6) * scale;
+      ctx.beginPath();
+      let pen = false;
+      for (const p of shore) {
+        const sx = toX(p.x);
+        const sy = toY(p.y + off + Math.sin(p.x / 90 + time * 1.6) * 6);
+        if (sx < -200 || sx > a.width + 200) {
+          pen = false;
+          continue;
+        }
+        if (!pen) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+        pen = true;
+      }
+      ctx.stroke();
+    }
+  }
+  // Piers
+  for (const pr of o.piers) {
+    if (!visible(a, pr.x - pr.w, pr.y - pr.d, pr.x + pr.w, pr.y + pr.d)) continue;
+    const x0 = toX(pr.x - pr.w / 2);
+    const y0 = toY(pr.y - pr.d / 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(x0 + 6 * scale, y0 + 6 * scale, pr.w * scale, pr.d * scale);
+    ctx.fillStyle = '#5B4632';
+    ctx.fillRect(x0, y0, pr.w * scale, pr.d * scale);
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    ctx.lineWidth = 1.2 * scale;
+    ctx.beginPath();
+    for (let y = 0; y < pr.d; y += 14) {
+      ctx.moveTo(x0, y0 + y * scale);
+      ctx.lineTo(x0 + pr.w * scale, y0 + y * scale);
     }
     ctx.stroke();
   }
+}
 
-  // red/white kerbs + chevron signs on hairpins
-  for (const h of m.hairpins) {
-    const p = m.points[h];
-    if (!visible(a, p.x - 200, p.y - 200, p.x + 200, p.y + 200)) continue;
-    let turn = m.points[Math.min(m.points.length - 1, h + 10)].heading - m.points[Math.max(0, h - 10)].heading;
-    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-    const outer = turn > 0 ? -1 : 1; // outside of the bend
-    ctx.lineCap = 'butt';
-    for (let i = h - 22; i < h + 22; i += 2) {
-      const q = m.points[Math.max(0, Math.min(m.points.length - 1, i))];
-      const ox = Math.cos(q.heading) * (m.width / 2 - 3) * outer;
-      const oy = Math.sin(q.heading) * (m.width / 2 - 3) * outer;
-      ctx.strokeStyle = (i >> 1) % 2 === 0 ? '#DC2626' : '#F1F5F9';
-      ctx.lineWidth = 6 * scale;
-      ctx.beginPath();
-      ctx.moveTo(toX(q.x + ox - Math.sin(q.heading) * 5), toY(q.y + oy + Math.cos(q.heading) * 5));
-      ctx.lineTo(toX(q.x + ox + Math.sin(q.heading) * 5), toY(q.y + oy - Math.cos(q.heading) * 5));
-      ctx.stroke();
+/** Trace an outside road, skipping the parts far off screen */
+function traceRoad(a: GroundArgs, pts: TrackPoint[], off = 0, lateral = 0) {
+  const { ctx, toX, toY } = a;
+  const M = 420;
+  ctx.beginPath();
+  let pen = false;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    const sx = toX(p.x + Math.cos(p.heading) * lateral);
+    const sy = toY(p.y + Math.sin(p.heading) * lateral) + off;
+    if (sx < -M || sx > a.width + M || sy < -M || sy > a.height + M) {
+      pen = false;
+      continue;
     }
-    // chevron board
-    const bx = p.x + Math.cos(p.heading) * (m.width / 2 + 26) * outer;
-    const by = p.y + Math.sin(p.heading) * (m.width / 2 + 26) * outer;
-    ctx.save();
-    ctx.translate(toX(bx), toY(by));
-    ctx.rotate(p.heading + Math.PI / 2);
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(-22 * scale, -7 * scale, 44 * scale, 14 * scale);
-    ctx.strokeStyle = '#FACC15';
-    ctx.lineWidth = 2.4 * scale;
-    for (let k = -2; k <= 2; k++) {
-      ctx.beginPath();
-      const dir = turn > 0 ? 1 : -1;
-      ctx.moveTo((k * 8 - 3 * dir) * scale, -5 * scale);
-      ctx.lineTo((k * 8 + 3 * dir) * scale, 0);
-      ctx.lineTo((k * 8 - 3 * dir) * scale, 5 * scale);
-      ctx.stroke();
-    }
-    ctx.restore();
-    ctx.lineCap = 'round';
+    if (!pen) ctx.moveTo(sx, sy);
+    else ctx.lineTo(sx, sy);
+    pen = true;
   }
 }
 
-function drawMountainFlora(a: GroundArgs) {
+function drawOutsideRoads(a: GroundArgs) {
   const { ctx, track, scale, toX, toY } = a;
-  const m = track.cityGrid.mountain;
-  for (const rk of m.rocks) {
-    const sx = toX(rk.x);
-    const sy = toY(rk.y);
-    if (sx < -60 || sx > a.width + 60 || sy < -60 || sy > a.height + 60) continue;
-    ctx.fillStyle = 'rgba(0,0,0,0.4)';
-    ctx.beginPath();
-    ctx.ellipse(sx + 4 * scale, sy + 4 * scale, rk.r * scale, rk.r * 0.7 * scale, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#5B5E58';
-    ctx.beginPath();
-    ctx.ellipse(sx, sy, rk.r * scale, rk.r * 0.75 * scale, 0.4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.12)';
-    ctx.beginPath();
-    ctx.ellipse(sx - rk.r * 0.3 * scale, sy - rk.r * 0.25 * scale, rk.r * 0.45 * scale, rk.r * 0.3 * scale, 0.4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  for (const pn of m.pines) {
-    const sx = toX(pn.x);
-    const sy = toY(pn.y);
-    if (sx < -60 || sx > a.width + 60 || sy < -60 || sy > a.height + 60) continue;
-    const r = pn.r * scale;
-    ctx.fillStyle = 'rgba(0,0,0,0.42)';
-    ctx.beginPath();
-    ctx.ellipse(sx + r * 0.5, sy + r * 0.5, r, r * 0.7, 0, 0, Math.PI * 2);
-    ctx.fill();
-    const dark = pn.shade < 0.5 ? '#163A22' : '#1B4429';
-    const light = pn.shade < 0.5 ? '#25603A' : '#2F7044';
-    // star-shaped pine crown seen from above
-    ctx.fillStyle = dark;
-    ctx.beginPath();
-    for (let k = 0; k < 16; k++) {
-      const ang = (k / 16) * Math.PI * 2;
-      const rr = k % 2 === 0 ? r : r * 0.62;
-      const px = sx + Math.cos(ang) * rr;
-      const py = sy - 3 * scale + Math.sin(ang) * rr;
-      if (k === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+  const o = track.cityGrid.outside;
+  const asphalt = a.asphalt ?? track.theme.road;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  const vis = o.roads.filter((rd) => visible(a, rd.bbox.minX, rd.bbox.minY, rd.bbox.maxX, rd.bbox.maxY));
+
+  // Pass 1: shoulders for every road (so crossings merge cleanly)
+  for (const rd of vis) {
+    const rw = rd.width * scale;
+    traceRoad(a, rd.points, 3 * scale);
+    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    ctx.lineWidth = rw + 34 * scale;
+    ctx.stroke();
+    traceRoad(a, rd.points);
+    ctx.strokeStyle = rd.kind === 'country' ? '#4A4536' : rd.kind === 'coastal' ? '#575249' : '#4B4F47';
+    ctx.lineWidth = rw + 26 * scale;
+    ctx.stroke();
+    if (rd.kind !== 'country') {
+      // guardrail
+      ctx.setLineDash([3 * scale, 9 * scale]);
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = rw + 22 * scale;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      traceRoad(a, rd.points);
+      ctx.strokeStyle = '#2B2F2A';
+      ctx.lineWidth = rw + 14 * scale;
+      ctx.stroke();
     }
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = light;
+  }
+  // Pass 2: asphalt and edge lines
+  for (const rd of vis) {
+    const rw = rd.width * scale;
+    traceRoad(a, rd.points);
+    ctx.strokeStyle = asphalt;
+    ctx.lineWidth = rw;
+    ctx.stroke();
+    traceRoad(a, rd.points);
+    ctx.strokeStyle = 'rgba(241,245,249,0.72)';
+    ctx.lineWidth = rw - 10 * scale;
+    ctx.stroke();
+    traceRoad(a, rd.points);
+    ctx.strokeStyle = asphalt;
+    ctx.lineWidth = rw - 14 * scale;
+    ctx.stroke();
+  }
+  // Pass 3: centre markings
+  for (const rd of vis) {
+    if (rd.kind === 'mountain') {
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+      ctx.lineWidth = 2 * scale;
+      for (const off of [-3, 3]) {
+        traceRoad(a, rd.points, 0, off);
+        ctx.stroke();
+      }
+    } else {
+      ctx.strokeStyle = rd.kind === 'coastal' ? 'rgba(241,245,249,0.8)' : 'rgba(250, 230, 160, 0.75)';
+      ctx.lineWidth = 2.4 * scale;
+      ctx.setLineDash([22 * scale, 18 * scale]);
+      traceRoad(a, rd.points);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  // red/white kerbs + chevron signs on hairpins
+  for (const rd of vis) {
+    for (const h of rd.hairpins) {
+      const p = rd.points[h];
+      if (!visible(a, p.x - 200, p.y - 200, p.x + 200, p.y + 200)) continue;
+      let turn = rd.points[Math.min(rd.points.length - 1, h + 10)].heading - rd.points[Math.max(0, h - 10)].heading;
+      turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      const outer = turn > 0 ? -1 : 1;
+      ctx.lineCap = 'butt';
+      for (let i = h - 22; i < h + 22; i += 2) {
+        const q = rd.points[Math.max(0, Math.min(rd.points.length - 1, i))];
+        const ox = Math.cos(q.heading) * (rd.width / 2 - 3) * outer;
+        const oy = Math.sin(q.heading) * (rd.width / 2 - 3) * outer;
+        ctx.strokeStyle = (i >> 1) % 2 === 0 ? '#DC2626' : '#F1F5F9';
+        ctx.lineWidth = 6 * scale;
+        ctx.beginPath();
+        ctx.moveTo(toX(q.x + ox - Math.sin(q.heading) * 5), toY(q.y + oy + Math.cos(q.heading) * 5));
+        ctx.lineTo(toX(q.x + ox + Math.sin(q.heading) * 5), toY(q.y + oy - Math.cos(q.heading) * 5));
+        ctx.stroke();
+      }
+      const bx = p.x + Math.cos(p.heading) * (rd.width / 2 + 26) * outer;
+      const by = p.y + Math.sin(p.heading) * (rd.width / 2 + 26) * outer;
+      ctx.save();
+      ctx.translate(toX(bx), toY(by));
+      ctx.rotate(p.heading + Math.PI / 2);
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(-22 * scale, -7 * scale, 44 * scale, 14 * scale);
+      ctx.strokeStyle = '#FACC15';
+      ctx.lineWidth = 2.4 * scale;
+      for (let k = -2; k <= 2; k++) {
+        ctx.beginPath();
+        const dir = turn > 0 ? 1 : -1;
+        ctx.moveTo((k * 8 - 3 * dir) * scale, -5 * scale);
+        ctx.lineTo((k * 8 + 3 * dir) * scale, 0);
+        ctx.lineTo((k * 8 - 3 * dir) * scale, 5 * scale);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.lineCap = 'round';
+    }
+  }
+
+  // Village squares on top of the road ends
+  for (const v of o.villages) {
+    if (!visible(a, v.x - v.r, v.y - v.r, v.x + v.r, v.y + v.r)) continue;
+    const cx = toX(v.x);
+    const cy = toY(v.y);
+    ctx.fillStyle = '#2E2A33';
     ctx.beginPath();
-    ctx.arc(sx - r * 0.15, sy - 3 * scale - r * 0.15, r * 0.45, 0, Math.PI * 2);
+    ctx.arc(cx, cy, (v.r + 14) * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = a.asphalt ?? track.theme.road;
+    ctx.beginPath();
+    ctx.arc(cx, cy, v.r * scale, 0, Math.PI * 2);
+    ctx.fill();
+    // paving rings
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 2 * scale;
+    for (let k = 1; k <= 3; k++) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, (v.r * k) / 4 * scale + 40 * scale, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // fountain
+    ctx.fillStyle = '#9CA3AF';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 32 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1D5A78';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 25 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.7)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, (6 + Math.sin(a.time * 4) * 1.5) * scale, 0, Math.PI * 2);
+    ctx.fill();
+    // name painted on the square
+    ctx.fillStyle = 'rgba(253, 230, 138, 0.55)';
+    ctx.font = `700 ${Math.max(9, 22 * scale)}px "Barlow Condensed", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(v.name.toUpperCase(), cx, cy + (v.r * 0.62) * scale);
+  }
+}
+
+type FloraItem = { kind: 'pine' | 'rock' | 'palm'; x: number; y: number; r: number; v: number };
+const floraCache = new WeakMap<object, Map<string, FloraItem[]>>();
+const FLORA_CELL = 600;
+
+function floraBuckets(o: TrackData['cityGrid']['outside']) {
+  let m = floraCache.get(o);
+  if (m) return m;
+  m = new Map();
+  const add = (it: FloraItem) => {
+    const k = `${Math.floor(it.x / FLORA_CELL)},${Math.floor(it.y / FLORA_CELL)}`;
+    let l = m!.get(k);
+    if (!l) m!.set(k, (l = []));
+    l.push(it);
+  };
+  o.rocks.forEach((r) => add({ kind: 'rock', x: r.x, y: r.y, r: r.r, v: 0 }));
+  o.pines.forEach((p) => add({ kind: 'pine', x: p.x, y: p.y, r: p.r, v: p.shade }));
+  o.palms.forEach((p) => add({ kind: 'palm', x: p.x, y: p.y, r: p.r, v: p.rot }));
+  floraCache.set(o, m);
+  return m;
+}
+
+function drawOutsideFlora(a: GroundArgs) {
+  const { ctx, track, scale, toX, toY } = a;
+  const o = track.cityGrid.outside;
+  const buckets = floraBuckets(o);
+  // world rect on screen
+  const inv = (sx: number, sy: number) => {
+    // invert toX/toY using two samples
+    const wx0 = 0;
+    const wy0 = 0;
+    const x0 = toX(wx0);
+    const y0 = toY(wy0);
+    return [(sx - x0) / scale, (sy - y0) / scale];
+  };
+  const [minX, minY] = inv(-80, -80);
+  const [maxX, maxY] = inv(a.width + 80, a.height + 80);
+  const round = o.terrain === 'farmland';
+  for (let cx = Math.floor(minX / FLORA_CELL); cx <= Math.floor(maxX / FLORA_CELL); cx++) {
+    for (let cy = Math.floor(minY / FLORA_CELL); cy <= Math.floor(maxY / FLORA_CELL); cy++) {
+      const list = buckets.get(`${cx},${cy}`);
+      if (!list) continue;
+      for (const it of list) {
+        const sx = toX(it.x);
+        const sy = toY(it.y);
+        if (sx < -60 || sx > a.width + 60 || sy < -60 || sy > a.height + 60) continue;
+        const r = it.r * scale;
+        if (it.kind === 'rock') {
+          ctx.fillStyle = 'rgba(0,0,0,0.4)';
+          ctx.beginPath();
+          ctx.ellipse(sx + 4 * scale, sy + 4 * scale, r, r * 0.7, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#5B5E58';
+          ctx.beginPath();
+          ctx.ellipse(sx, sy, r, r * 0.75, 0.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.12)';
+          ctx.beginPath();
+          ctx.ellipse(sx - r * 0.3, sy - r * 0.25, r * 0.45, r * 0.3, 0.4, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (it.kind === 'palm') {
+          ctx.fillStyle = 'rgba(0,0,0,0.4)';
+          ctx.beginPath();
+          ctx.ellipse(sx + r * 0.6, sy + r * 0.6, r, r * 0.7, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.save();
+          ctx.translate(sx, sy - 4 * scale);
+          ctx.rotate(it.v);
+          for (let k = 0; k < 7; k++) {
+            ctx.rotate((Math.PI * 2) / 7);
+            ctx.fillStyle = k % 2 === 0 ? '#2F6B3A' : '#3D8048';
+            ctx.beginPath();
+            ctx.ellipse(r * 0.55, 0, r * 0.62, r * 0.2, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = '#6B4F2A';
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.18, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else {
+          ctx.fillStyle = 'rgba(0,0,0,0.42)';
+          ctx.beginPath();
+          ctx.ellipse(sx + r * 0.5, sy + r * 0.5, r, r * 0.7, 0, 0, Math.PI * 2);
+          ctx.fill();
+          if (round) {
+            ctx.fillStyle = it.v < 0.5 ? '#2C5A2E' : '#3A6B32';
+            ctx.beginPath();
+            ctx.arc(sx, sy - 3 * scale, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = it.v < 0.5 ? '#3C7440' : '#4E8540';
+            ctx.beginPath();
+            ctx.arc(sx - r * 0.25, sy - 3 * scale - r * 0.25, r * 0.55, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            const dark = it.v < 0.5 ? '#163A22' : '#1B4429';
+            const light = it.v < 0.5 ? '#25603A' : '#2F7044';
+            ctx.fillStyle = dark;
+            ctx.beginPath();
+            for (let k = 0; k < 16; k++) {
+              const ang = (k / 16) * Math.PI * 2;
+              const rr = k % 2 === 0 ? r : r * 0.62;
+              const px = sx + Math.cos(ang) * rr;
+              const py = sy - 3 * scale + Math.sin(ang) * rr;
+              if (k === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = light;
+            ctx.beginPath();
+            ctx.arc(sx - r * 0.15, sy - 3 * scale - r * 0.15, r * 0.45, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+    }
+  }
+
+  // Lighthouse with a sweeping beam
+  if (o.lighthouse && visible(a, o.lighthouse.x - 900, o.lighthouse.y - 900, o.lighthouse.x + 900, o.lighthouse.y + 900, 0)) {
+    const lx = toX(o.lighthouse.x);
+    const ly = toY(o.lighthouse.y);
+    const ang = a.time * 0.9;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const beam = ctx.createRadialGradient(lx, ly, 4, lx, ly, 820 * scale);
+    beam.addColorStop(0, 'rgba(255, 244, 200, 0.45)');
+    beam.addColorStop(1, 'rgba(255, 244, 200, 0)');
+    ctx.fillStyle = beam;
+    for (const off of [0, Math.PI]) {
+      ctx.beginPath();
+      ctx.moveTo(lx, ly);
+      ctx.arc(lx, ly, 820 * scale, ang + off - 0.16, ang + off + 0.16);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath();
+    ctx.ellipse(lx + 10 * scale, ly + 10 * scale, 30 * scale, 22 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#F1F5F9';
+    ctx.beginPath();
+    ctx.arc(lx, ly, 26 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#DC2626';
+    ctx.lineWidth = 6 * scale;
+    ctx.beginPath();
+    ctx.arc(lx, ly, 17 * scale, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#FEF3C7';
+    ctx.beginPath();
+    ctx.arc(lx, ly, 8 * scale, 0, Math.PI * 2);
     ctx.fill();
   }
 }
@@ -550,12 +821,12 @@ function drawZones(a: GroundArgs) {
   }
 }
 
-/** Free-roam ground layer: terrain, streets, roundabouts, open lots and the mountain pass */
+/** Free-roam ground layer: terrain, outside roads, streets, roundabouts, open lots and scenery */
 export function drawFreeRoamGround(a: GroundArgs) {
-  drawMountainTerrain(a);
+  drawOutsideTerrain(a);
+  drawOutsideRoads(a);
   drawStreets(a);
   drawRoundabouts(a);
   drawZones(a);
-  drawMountainRoad(a);
-  drawMountainFlora(a);
+  drawOutsideFlora(a);
 }

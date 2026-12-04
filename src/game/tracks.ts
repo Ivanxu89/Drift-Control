@@ -3,6 +3,7 @@ import {
   CarBodyId,
   CityBlockRect,
   CityGridData,
+  FreeRoamZoneId,
   OverheadSignal,
   ParkedCar,
   RoadCrosswalk,
@@ -15,7 +16,7 @@ import {
   TrackProp,
   TrackTheme,
 } from './types';
-import { generateCityGrid } from './city';
+import { generateCityGrid, generateFreeRoamWorld } from './city';
 
 function seededRng(seed: number): () => number {
   let s = seed | 0;
@@ -499,7 +500,8 @@ function generateTrackData(
     }
   }
 
-  const cityGrid = generateCityGrid(theme, NEON_SIGNS[id], seed + 700);
+  // The free-roam grid is heavy: only build it when something asks for it
+  let cityGridCache: CityGridData | null = null;
 
   return {
     id,
@@ -528,7 +530,10 @@ function generateTrackData(
       minY: minY - pad,
       maxY: maxY + pad,
     },
-    cityGrid,
+    get cityGrid() {
+      if (!cityGridCache) cityGridCache = generateCityGrid(theme, NEON_SIGNS[id], seed + 700);
+      return cityGridCache;
+    },
   };
 }
 
@@ -723,4 +728,74 @@ export const TRACKS: TrackData[] = [
 
 export function getTrackById(id: TrackId): TrackData {
   return TRACKS.find((t) => t.id === id) ?? TRACKS[0];
+}
+
+/** The four free-roam worlds */
+export const FREE_ROAM_ZONES: Array<{
+  id: FreeRoamZoneId;
+  name: string;
+  jp: string;
+  tag: string;
+  description: string;
+  themeTrack: TrackId;
+  seed: number;
+}> = [
+  {
+    id: 'ciudad',
+    name: 'Gran Ciudad',
+    jp: '大都会',
+    tag: 'Urbana',
+    description: 'La metrópolis de neón: bulevares, rotondas, parques, parkings y un puerto de montaña al este.',
+    themeTrack: 'centro',
+    seed: 1700,
+  },
+  {
+    id: 'montana',
+    name: 'Montañas Ryūjin',
+    jp: '龍神山',
+    tag: 'Curvas sin fin',
+    description: 'Un pueblo de montaña rodeado de puertos con horquillas, un lago, bosques y aldeas en las cumbres.',
+    themeTrack: 'montana',
+    seed: 2600,
+  },
+  {
+    id: 'poblados',
+    name: 'Valle de los Pueblos',
+    jp: '村の谷',
+    tag: 'Carreteras largas',
+    description: 'Campos de cultivo y seis pueblos unidos por carreteras comarcales larguísimas para ir a fondo.',
+    themeTrack: 'mercado',
+    seed: 3500,
+  },
+  {
+    id: 'costa',
+    name: 'Costa Sakura',
+    jp: '桜海岸',
+    tag: 'Junto al mar',
+    description: 'Ciudad costera con puerto, autovía junto a las playas, faro en el cabo y carreteras al mirador.',
+    themeTrack: 'bahia',
+    seed: 4400,
+  },
+];
+
+const freeRoamCache = new Map<FreeRoamZoneId, TrackData>();
+
+/** Track data for a free-roam zone: theme of its district + its own world */
+export function getFreeRoamTrack(zone: FreeRoamZoneId): TrackData {
+  const cached = freeRoamCache.get(zone);
+  if (cached) return cached;
+  const meta = FREE_ROAM_ZONES.find((z) => z.id === zone) ?? FREE_ROAM_ZONES[0];
+  const base = getTrackById(meta.themeTrack);
+  let world: CityGridData | null = null;
+  const t = Object.create(base) as TrackData;
+  Object.defineProperty(t, 'cityGrid', {
+    get() {
+      if (!world) world = generateFreeRoamWorld(meta.id, base.theme, NEON_SIGNS[base.id], meta.seed);
+      return world;
+    },
+  });
+  Object.defineProperty(t, 'name', { value: meta.name });
+  Object.defineProperty(t, 'district', { value: meta.tag });
+  freeRoamCache.set(zone, t);
+  return t;
 }

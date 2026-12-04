@@ -1,5 +1,5 @@
 import { soundFX } from './audio';
-import { distToPolyline } from './city';
+import { RoadIndex } from './outside';
 import { getCarEntry } from './catalog';
 import { FloatingText, NpcRenderCar, Particle, RenderState, SkidMark } from './renderer';
 import {
@@ -68,6 +68,11 @@ interface NpcEntity {
   dir: number; // 0:N, 1:E, 2:S, 3:W
   lastSeenX: number;
   lastSeenY: number;
+  /** traffic driving an outside road */
+  road?: { r: number; i: number; dir: 1 | -1 };
+  /** police following the outside road graph */
+  navPath?: number[];
+  navTimer?: number;
 }
 
 interface ObbBody {
@@ -596,6 +601,12 @@ export class DriftEngine {
             ...makeNpcCustom(rv.color, '#F8FAFC', rv.neon),
             vinyl: 'stripe',
             spoiler: 'gt',
+            // Each rival shows off a different JDM body kit
+            ...([
+              { widebody: 'overfender', frontAero: 'splitter', intake: 'scoop', decal: 'touge' },
+              { widebody: 'street', frontAero: 'canards', intake: 'louvers', decal: 'hinomaru' },
+              { widebody: 'street', frontAero: 'lip', intake: 'naca', decal: 'katana' },
+            ] as const)[i % 3],
           },
           x: pt.x + Math.cos(pt.heading) * rv.lane,
           y: pt.y + Math.sin(pt.heading) * rv.lane,
@@ -680,6 +691,8 @@ export class DriftEngine {
       dir: number,
       baseSpeed: number
     ) => {
+      gx = Math.max(0, Math.min(gLen - 1, gx));
+      gy = Math.max(0, Math.min(gLen - 1, gy));
       const [, , heading] = DIR_VEC[dir];
       const next = this.pickNextGridIntersection(gx, gy, dir, false, 0, 0);
       const lane = 36;
@@ -720,7 +733,8 @@ export class DriftEngine {
     const carColors = ['#EAB308', '#3B82F6', '#10B981', '#94A3B8', '#F97316', '#E11D48', '#A855F7', '#06B6D4'];
     const carBodies: CarBodyId[] = ['sombra', 'relampago', 'vipera', 'kitsune'];
     const mid = Math.floor(gLen / 2);
-    for (let i = 0; i < 26; i++) {
+    const big = gLen >= 13;
+    for (let i = 0; i < (big ? 26 : 12); i++) {
       const gx = (i * 5 + 1) % gLen;
       const gy = (i * 7 + 2) % gLen;
       // Avoid spawning right on the player's spawn crossing
@@ -750,7 +764,7 @@ export class DriftEngine {
       [mid - 3, mid + 2, 1],
       [gLen - 3, 3, 2],
     ];
-    truckSpawns.forEach(([gx, gy, dir], i) => {
+    truckSpawns.slice(0, big ? 6 : 2).forEach(([gx, gy, dir], i) => {
       addGridNpc(
         `city-truck-${i}`,
         'traffic',
@@ -776,7 +790,7 @@ export class DriftEngine {
       [3, 3, 1],
       [gLen - 4, gLen - 4, 3],
     ];
-    busSpawns.forEach(([gx, gy, dir], i) => {
+    busSpawns.slice(0, big ? 6 : 2).forEach(([gx, gy, dir], i) => {
       addGridNpc(
         `city-bus-${i}`,
         'traffic',
@@ -815,6 +829,53 @@ export class DriftEngine {
         155
       );
     });
+
+    // Traffic on the outside roads (country roads, passes, coastal highway)
+    const outW = grid.outside;
+    const roadCount = { ciudad: 4, montana: 12, poblados: 20, costa: 18 }[grid.zone];
+    const roadColors = ['#F8FAFC', '#EAB308', '#3B82F6', '#10B981', '#DC2626', '#94A3B8', '#F97316', '#7C3AED'];
+    for (let k = 0; k < roadCount && outW.roads.length > 0; k++) {
+      const r = k % outW.roads.length;
+      const pts = outW.roads[r].points;
+      if (pts.length < 40) continue;
+      const i = 15 + Math.floor(((k * 0.618) % 1) * (pts.length - 30));
+      const dir: 1 | -1 = k % 2 === 0 ? 1 : -1;
+      const p = pts[i];
+      const heavy = grid.zone !== 'montana' && k % 5 === 4;
+      const vehicleKind: NpcVehicleKind = heavy ? (k % 10 === 4 ? 'truck' : 'bus') : 'car';
+      const carId = carBodies[k % carBodies.length];
+      const dims = getNpcDims(carId, vehicleKind, false);
+      const baseSpeed = heavy ? 150 : 175 + (k % 4) * 12;
+      this.npcs.push({
+        id: `road-${k}`,
+        kind: 'traffic',
+        vehicleKind,
+        carId,
+        custom: makeNpcCustom(roadColors[k % roadColors.length], '#E2E8F0'),
+        x: p.x + Math.cos(p.heading) * 28 * dir,
+        y: p.y + Math.sin(p.heading) * 28 * dir,
+        yaw: dir === 1 ? p.heading : normalizeAngle(p.heading + Math.PI),
+        angVel: 0,
+        steer: 0,
+        speed: baseSpeed * 0.7,
+        baseSpeed,
+        mass: dims.mass,
+        halfW: dims.halfW,
+        halfL: dims.halfL,
+        laneOffset: 28,
+        trackIdx: 0,
+        lap: 1,
+        totalProgress: 0,
+        nearMissCooldown: 0,
+        alerted: false,
+        gx: 0,
+        gy: 0,
+        dir: 0,
+        lastSeenX: this.x,
+        lastSeenY: this.y,
+        road: { r, i, dir },
+      });
+    }
   }
 
   private pickNextGridIntersection(
@@ -1041,18 +1102,82 @@ export class DriftEngine {
     return [tx, ty];
   }
 
-  private mountainInfo(x: number, y: number): { dist: number; idx: number } | null {
-    const m = this.track.cityGrid.mountain;
-    if (x < m.region.minX - 220) return null;
-    const coarse = distToPolyline(x, y, m.points, 4);
-    const lo = Math.max(0, coarse.idx - 4);
-    const hi = Math.min(m.points.length - 1, coarse.idx + 4);
-    let best = coarse;
-    for (let i = lo; i <= hi; i++) {
-      const d = Math.hypot(m.points[i].x - x, m.points[i].y - y);
-      if (d < best.dist) best = { dist: d, idx: i };
+  private roadIndex: RoadIndex | null = null;
+  private navHash: Map<string, number[]> | null = null;
+
+  private getRoadIndex(): RoadIndex {
+    if (!this.roadIndex) this.roadIndex = new RoadIndex(this.track.cityGrid.outside.roads, 160);
+    return this.roadIndex;
+  }
+
+  /** Nearest outside-road point within a couple of hundred units */
+  private roadInfo(x: number, y: number) {
+    return this.getRoadIndex().nearest(x, y, 1);
+  }
+
+  private inTown(x: number, y: number, m = 4): boolean {
+    const cb = this.track.cityGrid.cityBounds;
+    return x > cb.minX - m && x < cb.maxX + m && y > cb.minY - m && y < cb.maxY + m;
+  }
+
+  private villageAt(x: number, y: number, extra = 0) {
+    return this.track.cityGrid.outside.villages.find((v) => Math.hypot(v.x - x, v.y - y) < v.r + extra);
+  }
+
+  private nearestNavNode(x: number, y: number): number {
+    const nodes = this.track.cityGrid.outside.nav.nodes;
+    const C = 300;
+    if (!this.navHash) {
+      this.navHash = new Map();
+      nodes.forEach((n, i) => {
+        const k = `${Math.floor(n.x / C)},${Math.floor(n.y / C)}`;
+        let l = this.navHash!.get(k);
+        if (!l) this.navHash!.set(k, (l = []));
+        l.push(i);
+      });
     }
-    return best;
+    const cx = Math.floor(x / C);
+    const cy = Math.floor(y / C);
+    for (let ring = 1; ring <= 8; ring++) {
+      let best = -1;
+      let bd = Infinity;
+      for (let ox = -ring; ox <= ring; ox++) {
+        for (let oy = -ring; oy <= ring; oy++) {
+          for (const i of this.navHash.get(`${cx + ox},${cy + oy}`) ?? []) {
+            const d = Math.hypot(nodes[i].x - x, nodes[i].y - y);
+            if (d < bd) {
+              bd = d;
+              best = i;
+            }
+          }
+        }
+      }
+      if (best >= 0) return best;
+    }
+    return 0;
+  }
+
+  /** Breadth-first path over the road graph (nodes are evenly spaced, so hops ≈ distance) */
+  private navPath(from: number, to: number): number[] {
+    const adj = this.track.cityGrid.outside.nav.adj;
+    if (from === to) return [to];
+    const prev = new Int32Array(adj.length).fill(-1);
+    prev[from] = from;
+    const queue = [from];
+    for (let qi = 0; qi < queue.length; qi++) {
+      const u = queue[qi];
+      if (u === to) break;
+      for (const v of adj[u]) {
+        if (prev[v] !== -1) continue;
+        prev[v] = u;
+        queue.push(v);
+      }
+    }
+    if (prev[to] === -1) return [to];
+    const path: number[] = [];
+    for (let u = to; u !== from; u = prev[u]) path.push(u);
+    path.push(from);
+    return path.reverse();
   }
 
   private resolveFreeRoamVehicleVsBlocks(
@@ -1063,17 +1188,31 @@ export class DriftEngine {
     const grid = this.track.cityGrid;
     let hitWall = false;
 
-    // 1. Mountain road: inside the mountain region the car must stay on the road
-    const mt = this.mountainInfo(entity.x, entity.y);
-    const mHalf = grid.mountain.width / 2;
-    const onMountain = !!mt && (entity.x > grid.cityBounds.maxX - 4 || mt.dist < mHalf + 10);
-    if (mt && onMountain && entity.x > grid.cityBounds.maxX - 4) {
-      const limit = mHalf - radius - 2;
-      if (mt.dist > limit) {
-        const p = grid.mountain.points[mt.idx];
+    // 1. Outside the town the car must stay on a road or inside a village square
+    const outW = grid.outside;
+    const inTown = this.inTown(entity.x, entity.y, 4);
+    const ri = this.roadInfo(entity.x, entity.y);
+    const vil = this.villageAt(entity.x, entity.y, 0);
+    const onRoad = !!ri && ri.dist < outW.roads[ri.road].width / 2 + 10;
+    if (!inTown && !vil && outW.roads.length > 0) {
+      const near = ri ?? this.getRoadIndex().nearestAnywhere(entity.x, entity.y);
+      const rd = outW.roads[near.road];
+      const limit = rd.width / 2 - radius - 2;
+      const vNear = this.villageAt(entity.x, entity.y, 70);
+      if (vNear && near.dist > limit) {
+        const dx = entity.x - vNear.x;
+        const dy = entity.y - vNear.y;
+        const d = Math.max(1, Math.hypot(dx, dy));
+        const lim = vNear.r - radius - 2;
+        entity.x = vNear.x + (dx / d) * lim;
+        entity.y = vNear.y + (dy / d) * lim;
+        entity.speed *= 0.86;
+        if (entity.speed > 90) hitWall = true;
+      } else if (near.dist > limit) {
+        const p = rd.points[near.idx];
         const dx = entity.x - p.x;
         const dy = entity.y - p.y;
-        const len = Math.max(1, mt.dist);
+        const len = Math.max(1, near.dist);
         entity.x = p.x + (dx / len) * limit;
         entity.y = p.y + (dy / len) * limit;
         const vHeading = entity.vang ?? entity.yaw;
@@ -1085,13 +1224,14 @@ export class DriftEngine {
       }
     }
 
-    // 2. Clamp to outer drivable city boundary (open to the east where the mountain road starts)
+    // 2. Clamp to the town rectangle, except where a road leaves it
     const cb = grid.cityBounds;
     const pad = radius + 6;
-    const minX = cb.minX + pad;
-    const maxX = onMountain ? Infinity : cb.maxX - pad;
-    const minY = onMountain && entity.x > cb.maxX - 4 ? -Infinity : cb.minY + pad;
-    const maxY = onMountain && entity.x > cb.maxX - 4 ? Infinity : cb.maxY - pad;
+    const free = onRoad || !!vil || !inTown;
+    const minX = free ? -Infinity : cb.minX + pad;
+    const maxX = free ? Infinity : cb.maxX - pad;
+    const minY = free ? -Infinity : cb.minY + pad;
+    const maxY = free ? Infinity : cb.maxY - pad;
 
     if (entity.x < minX) {
       entity.x = minX;
@@ -1339,10 +1479,11 @@ export class DriftEngine {
     const coords = this.track.cityGrid.streetCoords;
 
     const grid = this.track.cityGrid;
-    const mPts = grid.mountain.points;
-    const mHalf = grid.mountain.width / 2;
-    const playerMt = isFreeRoam ? this.mountainInfo(this.x, this.y) : null;
-    const playerOnMt = !!playerMt && (this.x > grid.cityBounds.maxX - 4 || playerMt.dist < mHalf + 10);
+    const outW = grid.outside;
+    const playerOut = isFreeRoam && !this.inTown(this.x, this.y, -10);
+    const playerRi = playerOut ? this.roadInfo(this.x, this.y) : null;
+    const gN = coords.length;
+    const inwardDir = (gx: number, gy: number) => (gx >= gN - 1 ? 3 : gx <= 0 ? 1 : gy <= 0 ? 2 : 0);
 
     let closestPoliceDist = Infinity;
     let anyPoliceHasLos = false;
@@ -1401,15 +1542,17 @@ export class DriftEngine {
               npc.lastSeenY = this.y;
             }
             // If chased & far away, relocate cruiser smoothly onto an avenue near player
-            if (this.wantedState === 'chased' && distToPlayer > 1180 && playerOnMt && playerMt) {
-              // Player escaped up the mountain: bring the cruiser onto the road behind them
-              const back = playerMt.idx > 50 ? -45 : 45;
-              const idx = Math.max(0, Math.min(mPts.length - 1, playerMt.idx + back));
-              const p = mPts[idx];
+            if (this.wantedState === 'chased' && distToPlayer > 1180 && playerOut && playerRi) {
+              // Player escaped out of town: bring the cruiser onto their road, behind them
+              const rpts = outW.roads[playerRi.road].points;
+              const back = playerRi.idx > 50 ? -45 : 45;
+              const idx = Math.max(0, Math.min(rpts.length - 1, playerRi.idx + back));
+              const p = rpts[idx];
               npc.x = p.x;
               npc.y = p.y;
               npc.yaw = back < 0 ? p.heading : normalizeAngle(p.heading + Math.PI);
               npc.speed = 230;
+              npc.navPath = undefined;
             } else if (this.wantedState === 'chased' && distToPlayer > 1180) {
               const pGx = Math.max(0, Math.min(coords.length - 1, Math.round((this.x - coords[0]) / this.track.cityGrid.cellSize)));
               const pGy = Math.max(0, Math.min(coords.length - 1, Math.round((this.y - coords[0]) / this.track.cityGrid.cellSize)));
@@ -1422,22 +1565,45 @@ export class DriftEngine {
               npc.speed = 230;
             }
 
-            const npcMt = this.mountainInfo(npc.x, npc.y);
-            const npcOnMt = !!npcMt && npcMt.dist < mHalf + 20 && (playerOnMt || npc.x > grid.cityBounds.maxX - 4);
-            if (!(hasLos && distToPlayer < 360) && npcOnMt && npcMt) {
-              // Follow the mountain road toward the player (or back down to the nearest city entrance)
-              const n2 = mPts.length;
-              const goalIdx = playerOnMt && playerMt ? playerMt.idx : npcMt.idx < n2 / 2 ? 0 : n2 - 1;
-              const dirSign = goalIdx >= npcMt.idx ? 1 : -1;
-              if (!playerOnMt && (npcMt.idx <= 3 || npcMt.idx >= n2 - 4)) {
-                npc.gx = grid.streetCoords.length - 1;
-                npc.gy = npcMt.idx <= 3 ? grid.mountain.entranceRows[0] : grid.mountain.entranceRows[1];
-                npc.dir = 3;
+            const npcOut = !this.inTown(npc.x, npc.y, -10);
+            // town entrance best placed between this cruiser and the player
+            let link = outW.nav.cityLinks[0];
+            if (link) {
+              let bd = Infinity;
+              for (const l of outW.nav.cityLinks) {
+                const n2 = outW.nav.nodes[l.node];
+                const d = Math.hypot(n2.x - npc.x, n2.y - npc.y) * 0.5 + Math.hypot(n2.x - this.x, n2.y - this.y);
+                if (d < bd) {
+                  bd = d;
+                  link = l;
+                }
               }
-              const look = mPts[Math.max(0, Math.min(n2 - 1, npcMt.idx + dirSign * 12))];
+            }
+            const linkNode = link ? outW.nav.nodes[link.node] : null;
+            const nearLink = !!linkNode && Math.hypot(linkNode.x - npc.x, linkNode.y - npc.y) < 260;
+            const useGraph = !!link && (npcOut || (playerOut && nearLink));
+            if (!(hasLos && distToPlayer < 360) && useGraph) {
+              // Follow the road graph toward the player (or back to the town entrance nearest to them)
+              npc.navTimer = (npc.navTimer ?? 0) - dt;
+              if (!npc.navPath || npc.navTimer <= 0) {
+                const from = this.nearestNavNode(npc.x, npc.y);
+                const goal = playerOut ? this.nearestNavNode(this.x, this.y) : link.node;
+                npc.navPath = this.navPath(from, goal);
+                npc.navTimer = 0.6;
+              }
+              const path = npc.navPath;
+              while (path.length > 1 && Math.hypot(outW.nav.nodes[path[0]].x - npc.x, outW.nav.nodes[path[0]].y - npc.y) < 75) path.shift();
+              const look = outW.nav.nodes[path[Math.min(1, path.length - 1)]];
               targetX = look.x;
               targetY = look.y;
               targetSpd = 240 + this.wantedLevel * 16;
+              if (!playerOut && linkNode && Math.hypot(linkNode.x - npc.x, linkNode.y - npc.y) < 90) {
+                // back at the town edge: hand over to the street grid
+                npc.gx = link.gx;
+                npc.gy = link.gy;
+                npc.dir = inwardDir(link.gx, link.gy);
+                npc.navPath = undefined;
+              }
             } else if (hasLos && distToPlayer < 360) {
               targetX = this.x + Math.sin(this.yaw) * 24;
               targetY = this.y - Math.cos(this.yaw) * 24;
@@ -1446,10 +1612,16 @@ export class DriftEngine {
               // Navigate street grid toward last seen or current player area
               let goalX = hasLos ? this.x : npc.lastSeenX;
               let goalY = hasLos ? this.y : npc.lastSeenY;
-              if (playerOnMt && playerMt) {
-                const row = playerMt.idx < mPts.length / 2 ? grid.mountain.entranceRows[0] : grid.mountain.entranceRows[1];
-                goalX = grid.streetCoords[grid.streetCoords.length - 1];
-                goalY = grid.streetCoords[row];
+              if (playerOut && linkNode) {
+                goalX = linkNode.x;
+                goalY = linkNode.y;
+              }
+              if (npc.navPath) {
+                // just came back into town from the road graph: snap onto the nearest street node
+                npc.gx = Math.max(0, Math.min(gN - 1, Math.round((npc.x - coords[0]) / grid.cellSize)));
+                npc.gy = Math.max(0, Math.min(gN - 1, Math.round((npc.y - coords[0]) / grid.cellSize)));
+                npc.dir = inwardDir(npc.gx, npc.gy);
+                npc.navPath = undefined;
               }
               const [, , dHeading] = DIR_VEC[npc.dir];
               const nodeX = coords[npc.gx] + Math.cos(dHeading) * npc.laneOffset;
@@ -1481,19 +1653,48 @@ export class DriftEngine {
             targetY = coords[npc.gy] + Math.sin(nHeading) * npc.laneOffset;
           }
         } else {
-          // City Grid Traffic (Cars, Trucks, Buses)
-          const [, , dHeading] = DIR_VEC[npc.dir];
-          const nodeX = coords[npc.gx] + Math.cos(dHeading) * npc.laneOffset;
-          const nodeY = coords[npc.gy] + Math.sin(dHeading) * npc.laneOffset;
-          if (Math.hypot(nodeX - npc.x, nodeY - npc.y) < this.nodeReach(npc.gx, npc.gy, 48)) {
-            const next = this.pickNextGridIntersection(npc.gx, npc.gy, npc.dir, false, 0, 0);
-            npc.gx = next.nx;
-            npc.gy = next.ny;
-            npc.dir = next.ndir;
+          if (npc.road) {
+            // Outside traffic: keep right along the road, continue onto another road at junctions
+            const rr = npc.road;
+            let rpts = outW.roads[rr.r].points;
+            const lane = (i: number): [number, number] => {
+              const q = rpts[i];
+              return [q.x + Math.cos(q.heading) * 28 * rr.dir, q.y + Math.sin(q.heading) * 28 * rr.dir];
+            };
+            const [lx, ly] = lane(rr.i);
+            if (Math.hypot(lx - npc.x, ly - npc.y) < 46) rr.i += rr.dir * 3;
+            if (rr.i <= 0 || rr.i >= rpts.length - 1) {
+              const ends = outW.roadEnds[rr.r][rr.i <= 0 ? 0 : 1];
+              if (ends.length > 0 && Math.random() < 0.85) {
+                const c2 = ends[Math.floor(Math.random() * ends.length)];
+                const len2 = outW.roads[c2.road].points.length;
+                const dir2: 1 | -1 = c2.idx < len2 / 2 ? 1 : -1;
+                npc.road = { r: c2.road, i: Math.max(1, Math.min(len2 - 2, c2.idx + dir2 * 3)), dir: dir2 };
+              } else {
+                rr.dir = rr.dir === 1 ? -1 : 1;
+                rr.i = Math.max(1, Math.min(rpts.length - 2, rr.i));
+              }
+            }
+            const rr2 = npc.road;
+            rpts = outW.roads[rr2.r].points;
+            const q = rpts[Math.max(0, Math.min(rpts.length - 1, rr2.i + rr2.dir * 4))];
+            targetX = q.x + Math.cos(q.heading) * 28 * rr2.dir;
+            targetY = q.y + Math.sin(q.heading) * 28 * rr2.dir;
+          } else {
+            // City Grid Traffic (Cars, Trucks, Buses)
+            const [, , dHeading] = DIR_VEC[npc.dir];
+            const nodeX = coords[npc.gx] + Math.cos(dHeading) * npc.laneOffset;
+            const nodeY = coords[npc.gy] + Math.sin(dHeading) * npc.laneOffset;
+            if (Math.hypot(nodeX - npc.x, nodeY - npc.y) < this.nodeReach(npc.gx, npc.gy, 48)) {
+              const next = this.pickNextGridIntersection(npc.gx, npc.gy, npc.dir, false, 0, 0);
+              npc.gx = next.nx;
+              npc.gy = next.ny;
+              npc.dir = next.ndir;
+            }
+            const [, , nHeading] = DIR_VEC[npc.dir];
+            targetX = coords[npc.gx] + Math.cos(nHeading) * npc.laneOffset;
+            targetY = coords[npc.gy] + Math.sin(nHeading) * npc.laneOffset;
           }
-          const [, , nHeading] = DIR_VEC[npc.dir];
-          targetX = coords[npc.gx] + Math.cos(nHeading) * npc.laneOffset;
-          targetY = coords[npc.gy] + Math.sin(nHeading) * npc.laneOffset;
 
           // Brake smoothly if a vehicle is directly ahead in lane
           const fwdX = Math.sin(npc.yaw);

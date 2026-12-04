@@ -1,3 +1,4 @@
+import { buildOutside } from './outside';
 import {
   Building25D,
   CarBodyId,
@@ -5,7 +6,7 @@ import {
   CityGridData,
   CityObstacle,
   CityZone,
-  MountainZone,
+  FreeRoamZoneId,
   OverheadSignal,
   ParkedCar,
   RoadCrosswalk,
@@ -23,7 +24,7 @@ import {
  * roundabouts, parks, parking lots, plazas and a winding mountain road to the east.
  */
 
-function seededRng(seed: number): () => number {
+export function seededRng(seed: number): () => number {
   let s = seed | 0;
   return () => {
     s = (s + 0x6d2b79f5) | 0;
@@ -40,7 +41,7 @@ function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): 
 }
 
 /** Open (non looping) Catmull-Rom road resampled every `stepDist` units */
-function buildOpenSpline(cp: Array<[number, number]>, stepDist = 10): TrackPoint[] {
+export function buildOpenSpline(cp: Array<[number, number]>, stepDist = 10): TrackPoint[] {
   const ext = [cp[0], ...cp, cp[cp.length - 1]];
   const dense: Array<{ x: number; y: number }> = [];
   for (let i = 1; i < ext.length - 2; i++) {
@@ -111,11 +112,88 @@ export function parkingLayout(z: CityZone): ParkingLayout {
   };
 }
 
-export function generateCityGrid(theme: TrackTheme, signs: string[], seed: number): CityGridData {
+interface TownConfig {
+  half: number;
+  cellSize: number;
+  kind: (i: number, center: number) => StreetKind;
+  roundaboutP: number;
+  /** cumulative thresholds for park / parking / plaza blocks */
+  park: number;
+  parking: number;
+  plaza: number;
+  towerP: number;
+  minH: number;
+  maxH: number;
+  neonP: number;
+}
+
+const TOWNS: Record<FreeRoamZoneId, TownConfig> = {
+  ciudad: {
+    half: 6,
+    cellSize: 520,
+    kind: (i) => (i % 3 === 0 ? 'boulevard' : i % 3 === 1 ? 'avenue' : 'street'),
+    roundaboutP: 0.45,
+    park: 0.13,
+    parking: 0.23,
+    plaza: 0.3,
+    towerP: 0.16,
+    minH: 105,
+    maxH: 260,
+    neonP: 0.42,
+  },
+  montana: {
+    half: 3,
+    cellSize: 470,
+    kind: (i, c) => (i === c ? 'avenue' : 'street'),
+    roundaboutP: 0.5,
+    park: 0.22,
+    parking: 0.32,
+    plaza: 0.42,
+    towerP: 0,
+    minH: 45,
+    maxH: 110,
+    neonP: 0.3,
+  },
+  poblados: {
+    half: 3,
+    cellSize: 480,
+    kind: (i, c) => (i === c ? 'boulevard' : i % 2 === 0 ? 'avenue' : 'street'),
+    roundaboutP: 0.55,
+    park: 0.18,
+    parking: 0.3,
+    plaza: 0.42,
+    towerP: 0.05,
+    minH: 55,
+    maxH: 140,
+    neonP: 0.32,
+  },
+  costa: {
+    half: 3,
+    cellSize: 500,
+    kind: (i, c) => (i === c ? 'boulevard' : i % 2 === 1 ? 'avenue' : 'street'),
+    roundaboutP: 0.5,
+    park: 0.16,
+    parking: 0.28,
+    plaza: 0.4,
+    towerP: 0.12,
+    minH: 70,
+    maxH: 210,
+    neonP: 0.4,
+  },
+};
+
+/** Free-roam world: a town grid plus the zone's outside roads, villages and scenery */
+export function generateFreeRoamWorld(
+  zone: FreeRoamZoneId,
+  theme: TrackTheme,
+  signs: string[],
+  seed: number
+): CityGridData {
   const rng = seededRng(seed);
-  const cellSize = 520;
-  const gridMinIndex = -6;
-  const gridMaxIndex = 6;
+  const cfg = TOWNS[zone];
+  const cellSize = cfg.cellSize;
+  const gridMinIndex = -cfg.half;
+  const gridMaxIndex = cfg.half;
   const streetWidth = STREET_WIDTH.avenue;
   const apronGap = 28;
 
@@ -124,9 +202,7 @@ export function generateCityGrid(theme: TrackTheme, signs: string[], seed: numbe
   const N = streetCoords.length;
   const centerIdx = -gridMinIndex;
 
-  const streetKinds: StreetKind[] = streetCoords.map((_, i) =>
-    i % 3 === 0 ? 'boulevard' : i % 3 === 1 ? 'avenue' : 'street'
-  );
+  const streetKinds: StreetKind[] = streetCoords.map((_, i) => cfg.kind(i, centerIdx));
   const streetWidths = streetKinds.map((k) => STREET_WIDTH[k]);
 
   const blocks: CityBlockRect[] = [];
@@ -156,10 +232,10 @@ export function generateCityGrid(theme: TrackTheme, signs: string[], seed: numbe
       d,
       height,
       paletteIdx: Math.floor(rng() * theme.buildingPalettes.length),
-      hasNeonSign: rng() < 0.42,
+      hasNeonSign: rng() < cfg.neonP,
       neonText: signs[Math.floor(rng() * signs.length)],
       neonColor: rng() < 0.5 ? theme.neonPrimary : theme.neonSecondary,
-      roofFeature: roofTypes[Math.floor(rng() * (height > 180 ? 4 : 3))],
+      roofFeature: height < 60 ? 'vents' : roofTypes[Math.floor(rng() * (height > 180 ? 4 : 3))],
       windowRows: 3 + Math.floor(rng() * 4),
       windowCols: 3 + Math.floor(rng() * 2),
       seed: rng(),
@@ -189,7 +265,7 @@ export function generateCityGrid(theme: TrackTheme, signs: string[], seed: numbe
     for (let iy = 1; iy < N - 1; iy++) {
       if (ix === centerIdx && iy === centerIdx) continue;
       if (streetKinds[ix] === 'street' || streetKinds[iy] === 'street') continue;
-      if (rng() > 0.45) continue;
+      if (rng() > cfg.roundaboutP) continue;
       if (roundabouts.some((r) => Math.abs(r.gx - ix) + Math.abs(r.gy - iy) <= 1)) continue;
       const big = streetKinds[ix] === 'boulevard' && streetKinds[iy] === 'boulevard';
       const r = big ? 62 : 46;
@@ -222,11 +298,11 @@ export function generateCityGrid(theme: TrackTheme, signs: string[], seed: numbe
 
       const roll = rng();
       const kind: 'buildings' | CityZone['kind'] =
-        spawnBlock || roll >= 0.3 ? 'buildings' : roll < 0.13 ? 'park' : roll < 0.23 ? 'parking' : 'plaza';
+        spawnBlock || roll >= cfg.plaza ? 'buildings' : roll < cfg.park ? 'park' : roll < cfg.parking ? 'parking' : 'plaza';
 
       if (kind === 'buildings') {
         blocks.push({ x: bx, y: by, w: bw, d: bd });
-        if (rng() < 0.16) {
+        if (rng() < cfg.towerP) {
           // single landmark tower
           addBuilding(bx, by, bw - 24, bd - 24, 230 + rng() * 120);
         } else {
@@ -239,7 +315,7 @@ export function generateCityGrid(theme: TrackTheme, signs: string[], seed: numbe
             [1, 1],
           ]) {
             if (rng() < 0.12) continue;
-            addBuilding(bx + sx * qx, by + sy * qy, bw / 2 - 10 - rng() * 14, bd / 2 - 10 - rng() * 14, 105 + rng() * 155);
+            addBuilding(bx + sx * qx, by + sy * qy, bw / 2 - 10 - rng() * 14, bd / 2 - 10 - rng() * 14, cfg.minH + rng() * (cfg.maxH - cfg.minH));
           }
         }
       } else {
@@ -340,10 +416,10 @@ export function generateCityGrid(theme: TrackTheme, signs: string[], seed: numbe
     }
   }
 
-  // 3. Skyline framing the city (west, north, south — the east side is the mountain)
+  // 3. Skyline framing the big city (west, north, south — the east side is the mountain)
   const outerMin = streetCoords[0] - streetWidths[0] / 2;
   const outerMax = streetCoords[N - 1] + streetWidths[N - 1] / 2;
-  for (let i = 0; i < N - 1; i++) {
+  for (let i = 0; i < N - 1 && zone === 'ciudad'; i++) {
     const mid = (streetCoords[i] + streetCoords[i + 1]) / 2;
     for (const [px, py] of [
       [mid, outerMin - 210],
@@ -394,85 +470,22 @@ export function generateCityGrid(theme: TrackTheme, signs: string[], seed: numbe
     }
   }
 
-  // 5. Mountain pass east of the city, from boulevard row 3 to boulevard row 9
-  const E = outerMax;
-  const rowA = 3;
-  const rowB = N - 4;
-  const yA = streetCoords[rowA];
-  const yB = streetCoords[rowB];
-  const xStart = streetCoords[N - 1];
-  const cps: Array<[number, number]> = [
-    [xStart, yA],
-    [E + 300, yA],
-    [E + 700, yA - 150],
-    [E + 1100, yA + 40],
-    [E + 950, yA + 380],
-    [E + 520, yA + 500],
-    [E + 430, yA + 860],
-    [E + 820, yA + 1000],
-    [E + 1300, yA + 800],
-    [E + 1750, yA + 580],
-    [E + 2200, yA + 780],
-    [E + 2250, yA + 1200],
-    [E + 1850, yA + 1380],
-    [E + 1350, yA + 1440],
-    [E + 900, yA + 1620],
-    [E + 850, yA + 1980],
-    [E + 1250, yA + 2160],
-    [E + 1750, yA + 2040],
-    [E + 2250, yA + 2260],
-    [E + 2300, yB - 410],
-    [E + 1900, yB - 180],
-    [E + 1350, yB - 310],
-    [E + 850, yB - 140],
-    [E + 400, yB],
-    [xStart, yB],
-  ];
-  const mPoints = buildOpenSpline(cps, 10);
-  const mWidth = 128;
-  const region = { minX: E, maxX: E + 2700, minY: yA - 650, maxY: yB + 650 };
+  // 5. Outside world (roads, villages, terrain) for this zone
+  const outside = buildOutside(zone, rng, {
+    streetCoords,
+    streetWidths,
+    outerMin,
+    outerMax,
+    theme,
+    signs,
+    buildings,
+    lamps,
+    coinSeeds,
+    obstacles,
+    nextCoin: () => coinIdx++,
+  });
 
-  const pines: MountainZone['pines'] = [];
-  const rocks: MountainZone['rocks'] = [];
-  for (let k = 0; k < 900; k++) {
-    const x = region.minX + 80 + rng() * (region.maxX - region.minX - 80);
-    const y = region.minY + rng() * (region.maxY - region.minY);
-    const d = distToPolyline(x, y, mPoints, 3).dist;
-    if (d < mWidth / 2 + 34) continue;
-    if (rng() < 0.12) rocks.push({ x, y, r: 10 + rng() * 18 });
-    else pines.push({ x, y, r: 12 + rng() * 10, shade: rng() });
-  }
-  const hairpins: number[] = [];
-  for (let i = 12; i < mPoints.length - 12; i++) {
-    let turn = mPoints[i + 10].heading - mPoints[i - 10].heading;
-    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-    if (Math.abs(turn) > 0.85 && (hairpins.length === 0 || i - hairpins[hairpins.length - 1] > 40)) hairpins.push(i);
-  }
-  for (let i = 30; i < mPoints.length - 30; i += 42) {
-    const p = mPoints[i];
-    const lane = (i / 42) % 2 === 0 ? 22 : -22;
-    coinSeeds.push({ x: p.x + Math.cos(p.heading) * lane, y: p.y + Math.sin(p.heading) * lane, idx: coinIdx++ });
-  }
-  for (const h of hairpins) {
-    const p = mPoints[h];
-    lamps.push({ x: p.x + Math.cos(p.heading) * (mWidth / 2 + 18), y: p.y + Math.sin(p.heading) * (mWidth / 2 + 18), color: '#FDE68A', angle: 0 });
-  }
-
-  const mountain: MountainZone = {
-    points: mPoints,
-    width: mWidth,
-    region,
-    peaks: [
-      { x: E + 1650, y: yA + 250, rx: 520, ry: 300 },
-      { x: E + 1600, y: (yA + yB) / 2 + 150, rx: 560, ry: 320 },
-      { x: E + 1650, y: yB + 250, rx: 480, ry: 260 },
-    ],
-    pines,
-    rocks,
-    hairpins,
-    entranceRows: [rowA, rowB],
-  };
-
+  const r = outside.region;
   return {
     cellSize,
     streetWidth,
@@ -488,13 +501,24 @@ export function generateCityGrid(theme: TrackTheme, signs: string[], seed: numbe
     parkedCars,
     pedestrians,
     coinSeeds,
-    bounds: { minX: outerMin, maxX: region.maxX, minY: Math.min(outerMin, region.minY), maxY: Math.max(outerMax, region.maxY) },
+    bounds: {
+      minX: Math.min(outerMin, r.minX),
+      maxX: Math.max(outerMax, r.maxX),
+      minY: Math.min(outerMin, r.minY),
+      maxY: Math.max(outerMax, r.maxY),
+    },
     cityBounds: { minX: outerMin, maxX: outerMax, minY: outerMin, maxY: outerMax },
     streetKinds,
     streetWidths,
     zones,
     obstacles,
     roundabouts,
-    mountain,
+    zone,
+    outside,
   };
+}
+
+/** Big city of the original free roam (kept for the race tracks' data) */
+export function generateCityGrid(theme: TrackTheme, signs: string[], seed: number): CityGridData {
+  return generateFreeRoamWorld('ciudad', theme, signs, seed);
 }

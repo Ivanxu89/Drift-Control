@@ -1,7 +1,7 @@
 import { Compass, Flag, Play, ShieldAlert, Timer, Trophy, X } from 'lucide-react';
-import { TRACKS } from '../game/tracks';
+import { FREE_ROAM_ZONES, getFreeRoamTrack, TRACKS } from '../game/tracks';
 import { CityMinimap } from './RaceHud';
-import { FREEROAM_POLICE_COUNT, FreeRoamDifficulty, GameMode, SaveState, TrackData, TrackId } from '../game/types';
+import { FREEROAM_POLICE_COUNT, FreeRoamDifficulty, FreeRoamZoneId, GameMode, SaveState, TrackData, TrackId } from '../game/types';
 
 const DIFFICULTIES: Array<{ id: FreeRoamDifficulty; label: string; jp: string; color: string }> = [
   { id: 'easy', label: 'Fácil', jp: 'イージー', color: '#7CFFB2' },
@@ -14,6 +14,7 @@ interface TrackSelectModalProps {
   onSelectTrack: (trackId: TrackId) => void;
   onSelectMode: (mode: GameMode) => void;
   onSelectDifficulty: (difficulty: FreeRoamDifficulty) => void;
+  onSelectZone: (zone: FreeRoamZoneId) => void;
   onClose: () => void;
   onStartRace: () => void;
 }
@@ -78,6 +79,7 @@ export function TrackSelectModal({
   onSelectTrack,
   onSelectMode,
   onSelectDifficulty,
+  onSelectZone,
   onClose,
   onStartRace,
 }: TrackSelectModalProps) {
@@ -199,7 +201,44 @@ export function TrackSelectModal({
           </div>
         )}
 
-        {/* 4 District Cards */}
+        {/* Free-roam worlds */}
+        {save.selectedMode === 'freeroam' && (
+          <div className="flex-1 overflow-y-auto p-5 grid short:flex-none short:overflow-visible grid-cols-1 md:grid-cols-2 gap-4">
+            {FREE_ROAM_ZONES.map((z) => {
+              const selected = save.freeroamZone === z.id;
+              const zt = getFreeRoamTrack(z.id);
+              return (
+                <button
+                  key={z.id}
+                  type="button"
+                  onClick={() => onSelectZone(z.id)}
+                  className={`flex flex-col text-left p-4 rounded-xl border transition-colors duration-150 cursor-pointer ${
+                    selected ? 'bg-[#231734] border-[#2EE6D6]' : 'bg-[#1B1228] border-white/10 hover:border-white/25'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3 mb-3">
+                    <div>
+                      <div className="text-xs text-slate-400 mb-0.5">
+                        <span className="font-jp">{z.jp}</span>
+                        <span className="mx-1.5" aria-hidden="true">·</span>
+                        <span style={{ color: zt.theme.neonPrimary }}>{z.tag}</span>
+                      </div>
+                      <h3 className="font-display text-2xl font-bold text-white">{z.name}</h3>
+                    </div>
+                    {selected && <span className="text-xs font-bold text-[#2EE6D6] whitespace-nowrap">Seleccionada</span>}
+                  </div>
+                  <svg viewBox="0 0 160 110" className="w-full h-28 rounded-lg bg-[#100A17] border border-white/8">
+                    <CityMinimap track={zt} ox={6} oy={6} w={148} h={98} />
+                  </svg>
+                  <p className="text-xs text-slate-300 leading-relaxed mt-3">{z.description}</p>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* District Cards */}
+        {save.selectedMode !== 'freeroam' && (
         <div className="flex-1 overflow-y-auto p-5 grid short:flex-none short:overflow-visible grid-cols-1 md:grid-cols-2 gap-4">
           {TRACKS.map((track) => {
             const selected = save.selectedTrack === track.id;
@@ -257,6 +296,7 @@ export function TrackSelectModal({
             );
           })}
         </div>
+        )}
 
         {/* Footer CTA */}
         <div className="px-5 py-4 border-t border-white/10 bg-[#140D1D] flex items-center justify-end gap-3">
@@ -273,7 +313,7 @@ export function TrackSelectModal({
             className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl btn-primary font-display text-xl font-bold tracking-wide transition-colors duration-150 cursor-pointer min-h-[44px]"
           >
             <Play className="w-5 h-5 fill-current" />
-            <span>Correr en esta pista</span>
+            <span>{save.selectedMode === 'freeroam' ? 'Explorar esta zona' : 'Correr en esta pista'}</span>
           </button>
         </div>
       </div>
