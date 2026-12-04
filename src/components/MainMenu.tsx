@@ -217,7 +217,7 @@ export function MainMenu({
               </span>
             </h1>
             <p className="short:hidden mt-4 text-slate-300/90 text-sm md:text-base leading-relaxed max-w-md">
-              Derrapes nocturnos por la ciudad. Escapa de las patrullas, gana a los rivales y tunea cinco deportivos.
+              Derrapes nocturnos por la ciudad. Escapa de las patrullas, gana a los rivales y tunea nueve coches.
             </p>
           </div>
 

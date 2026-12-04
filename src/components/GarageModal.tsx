@@ -163,7 +163,7 @@ export function GarageModal({
               Garaje y Taller Urbano
             </h2>
             <p className="text-xs text-slate-400">
-              Elige entre 5 deportivos y modifica pintura, neones, carrocería y motor
+              Elige entre 9 coches y modifica pintura, neones, carrocería y motor
             </p>
           </div>
 
@@ -184,8 +184,8 @@ export function GarageModal({
           </div>
         </div>
 
-        {/* 5-Car Selector Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 px-5 py-3 bg-[#140D1D] border-b border-white/10">
+        {/* Car Selector Strip (scrolls sideways) */}
+        <div className="flex gap-2 px-5 py-3 overflow-x-auto [scrollbar-width:thin] [scrollbar-color:#2EE6D6_transparent] bg-[#140D1D] border-b border-white/10 shrink-0">
           {CAR_CATALOG.map((entry) => {
             const owned = save.unlockedCars.includes(entry.id);
             const active = inspectCarId === entry.id;
@@ -195,7 +195,7 @@ export function GarageModal({
                 key={entry.id}
                 type="button"
                 onClick={() => setInspectCarId(entry.id)}
-                className={`flex flex-col items-start px-3 py-2.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer min-h-[58px] ${
+                className={`flex flex-col items-start w-[150px] shrink-0 px-3 py-2.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer min-h-[58px] ${
                   active
                     ? 'bg-[#291B3D] border-[#2EE6D6] text-white'
                     : 'bg-[#1C132A] border-white/8 text-slate-300 hover:border-white/25'

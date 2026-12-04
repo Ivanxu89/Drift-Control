@@ -5,7 +5,7 @@ import { CarBodyId, VinylStyle } from './types';
  * Car bodies are painted white so they can be recoloured at runtime with a
  * multiply pass (garage paint + vinyl, NPC colours). Dark parts stay dark.
  */
-const PLAYER_IDS: CarBodyId[] = ['relampago', 'sombra', 'vipera', 'kitsune', 'titan'];
+const PLAYER_IDS: CarBodyId[] = ['relampago', 'neko', 'sombra', 'oni', 'vipera', 'raijin', 'kitsune', 'kaiju', 'titan'];
 export type NpcSpriteId = 'police' | 'sedan' | 'van' | 'truck' | 'bus';
 const NPC_IDS: NpcSpriteId[] = ['police', 'sedan', 'van', 'truck', 'bus'];
 export type TextureId = 'asphalt' | 'sidewalk' | 'roof1' | 'roof2' | 'roof3' | 'roof4';
@@ -18,6 +18,10 @@ export const SPRITE_HAS_WING: Record<CarBodyId, boolean> = {
   vipera: false,
   kitsune: true,
   titan: true,
+  neko: false,
+  oni: false,
+  raijin: true,
+  kaiju: false,
 };
 
 const images = new Map<string, HTMLImageElement>();
